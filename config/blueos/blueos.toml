@@ -1,4 +1,4 @@
-# Default BlueOS Kernel (BlueKernel) build configuration for `kia build blueos`.
+# Default BlueOS Kernel (BlueKernel) build configuration for `kia blueos build`.
 # Configures a clean debug GN/Ninja build on `qemu_riscv64` without KCOV or
 # KASAN instrumentation unless explicitly enabled below or via CLI overrides.
 #
