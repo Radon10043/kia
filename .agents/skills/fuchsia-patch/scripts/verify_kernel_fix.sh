@@ -17,9 +17,9 @@ OOPS, or assertion failure occurs.
 Modes:
   - Standalone QEMU + reproducer mode (default):
       Rebuilds Fuchsia (unless --skip-build), refreshes SSH ZBI / fxfs.blk /
-      decompressed zircon.elf via `kia create-image fuchsia`, boots QEMU via
-      `kia qemu fuchsia -no-halt-on-panic`, waits for SSH, executes --repro
-      via `kia exec fuchsia`, and scans the serial console log for Zircon and
+      decompressed zircon.elf via `kia fuchsia create-image`, boots QEMU via
+      `kia fuchsia qemu -no-halt-on-panic`, waits for SSH, executes --repro
+      via `kia fuchsia exec`, and scans the serial console log for Zircon and
       Starnix crash signatures.
   - Zircon boot-test mode (when --boot-test is passed):
       Runs `setsid -w timeout <sec> fx run-boot-test <target>
@@ -28,7 +28,7 @@ Modes:
       signatures.
   - Multi-VM syz-crush mode (when -config is passed):
       Rebuilds and refreshes artifacts (unless --skip-build), then runs
-      `kia crush fuchsia -config <cfg> ...` (or syz-crush directly).
+      `kia fuchsia crush -config <cfg> ...` (or syz-crush directly).
 
 Options:
   --source <DIR>            Fuchsia source checkout root (default: $FUCHSIA_SRC
@@ -36,7 +36,7 @@ Options:
   --outdir <DIR>            GN build output directory (default: out/<arch>)
   --arch <ARCH>             Target arch: x64/amd64, arm64/aarch64, riscv64
                             (default: $FUCHSIA_ARCH or x64)
-  --config-toml <FILE>      Fuchsia TOML config for `kia build fuchsia`
+  --config-toml <FILE>      Fuchsia TOML config for `kia fuchsia build`
                             (default: config/fuchsia/fuchsia.toml)
   --kia <BIN>               Path to kia binary (default: ./bin/kia if built)
   --jobs <N>                Parallel build jobs (default: 16)
@@ -44,7 +44,7 @@ Options:
                             `fx set` and runs incremental `fx build`)
   --skip-build              Skip rebuilding Fuchsia (still refreshes artifacts
                             unless --skip-refresh is set)
-  --skip-refresh            Skip `kia create-image fuchsia` artifact staging
+  --skip-refresh            Skip `kia fuchsia create-image` artifact staging
   --embed-syz-executor      Pass -embed-syz-executor during artifact staging
   --repro, -f <FILE>        Standalone reproducer (.c, .cc, .syz, .prog, or ELF)
   --ssh-port <PORT>         Host SSH port for QEMU (default: 38241)
@@ -331,7 +331,7 @@ fi
 if [[ "$skip_build" -eq 0 ]]; then
   printf '\n==> Building Fuchsia (%s)\n' "$board"
   if [[ -x "$kia_bin" ]]; then
-    build_cmd=("$kia_bin" build fuchsia -sourcedir "$fuchsia_src" -outdir "$out_dir" -arch "$board" -jobs "$jobs" -no-refresh)
+    build_cmd=("$kia_bin" fuchsia build -sourcedir "$fuchsia_src" -outdir "$out_dir" -arch "$board" -jobs "$jobs" -no-refresh)
     if [[ "$full_set" -eq 0 ]]; then
       build_cmd+=(-skip-set)
     elif [[ -f "$config_toml" ]]; then
@@ -375,8 +375,8 @@ if [[ "$run_boot_test" -eq 1 ]]; then
 fi
 
 if [[ "$skip_refresh" -eq 0 ]]; then
-  printf '\n==> Staging Fuchsia boot artifacts via kia create-image fuchsia\n'
-  stage_cmd=("$kia_bin" create-image fuchsia -sourcedir "$fuchsia_src" -outdir "$out_dir" -arch "$board")
+  printf '\n==> Staging Fuchsia boot artifacts via kia fuchsia create-image\n'
+  stage_cmd=("$kia_bin" fuchsia create-image -sourcedir "$fuchsia_src" -outdir "$out_dir" -arch "$board")
   if [[ "$embed_syz_executor" -eq 1 ]]; then
     stage_cmd+=(-embed-syz-executor)
   fi
@@ -388,9 +388,9 @@ fi
 
 if [[ "$use_crush" -eq 1 ]]; then
   crush_log="${log_dir}/syz-crush.log"
-  printf '\n==> Running kia crush fuchsia\n'
-  if ! "$kia_bin" crush fuchsia "${crush_args[@]}" 2>&1 | tee "${crush_log}"; then
-    printf '\nkia crush fuchsia failed or reproduced a crash; see %s\n' "${crush_log}" >&2
+  printf '\n==> Running kia fuchsia crush\n'
+  if ! "$kia_bin" fuchsia crush "${crush_args[@]}" 2>&1 | tee "${crush_log}"; then
+    printf '\nkia fuchsia crush failed or reproduced a crash; see %s\n' "${crush_log}" >&2
     exit 1
   fi
   printf '\nValidation completed successfully.\n'
@@ -399,7 +399,7 @@ if [[ "$use_crush" -eq 1 ]]; then
 fi
 
 qemu_cmd=(
-  "$kia_bin" qemu fuchsia
+  "$kia_bin" fuchsia qemu
   -sourcedir "$fuchsia_src"
   -outdir "$out_dir"
   -arch "$board"
@@ -442,9 +442,9 @@ if [[ "$ready" -ne 1 ]]; then
 fi
 
 exec_log="${log_dir}/exec.log"
-printf '\n==> Running reproducer via kia exec fuchsia (timeout %ss): %s\n' "$duration_sec" "$repro_file"
+printf '\n==> Running reproducer via kia fuchsia exec (timeout %ss): %s\n' "$duration_sec" "$repro_file"
 set +e
-"$kia_bin" exec fuchsia \
+"$kia_bin" fuchsia exec \
     -sourcedir "$fuchsia_src" \
     -outdir "$out_dir" \
     -arch "$board" \
