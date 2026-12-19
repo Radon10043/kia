@@ -32,7 +32,7 @@ var (
 	)
 )
 
-// Prog2COpts holds all flags for `kia prog2c ruxos`.
+// Prog2COpts holds all flags for `kia ruxos prog2c`.
 type Prog2COpts struct {
 	File         string
 	Output       string
@@ -59,7 +59,7 @@ type Prog2COpts struct {
 func (t *Platform) newProg2CCommand(rt *platform.Runtime) *cobra.Command {
 	o := &Prog2COpts{}
 	cmd := &cobra.Command{
-		Use:   "ruxos [flags] [file] [-- extra-syz-prog2c-flags...]",
+		Use:   "prog2c [flags] [file] [-- extra-syz-prog2c-flags...]",
 		Short: "Convert a RuxOS .prog/.syz program to standalone C with -no-fork and address relocation",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return t.runProg2C(cmd, rt, o, args)
@@ -416,7 +416,7 @@ func (t *Platform) runProg2C(cmd *cobra.Command, rt *platform.Runtime, o *Prog2C
 
 	for _, ea := range extraArgs {
 		if ea == "-build" || ea == "-build=true" || ea == "--build" || ea == "--build=true" {
-			return proc.UsageError("-build is not supported directly; cross-compile and boot with 'kia exec ruxos'")
+			return proc.UsageError("-build is not supported directly; cross-compile and boot with 'kia ruxos exec'")
 		}
 	}
 

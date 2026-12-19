@@ -72,20 +72,25 @@ func setupFakeSyz(t *testing.T, syzDir string, withBins bool) {
 func TestNetBSDRegisteredActionsHiddenBuildSyzAndZeroShorthands(t *testing.T) {
 	root := cli.NewRootCommand(&platform.Runtime{})
 
-	visible := map[string]bool{}
 	allCmds := map[string]*cobra.Command{}
 	for _, c := range root.Commands() {
 		allCmds[c.Name()] = c
-		if !c.Hidden {
-			visible[c.Name()] = true
-		}
 	}
-
-	for _, name := range []string{"build", "install", "qemu", "exec", "symbolize", "prog2c", "extract", "create-image", "crush", "doctor", "version"} {
-		require.True(t, visible[name], "missing visible top-level command %q", name)
+	for _, name := range []string{"netbsd", "doctor", "version"} {
+		require.NotNil(t, allCmds[name], "missing visible top-level command %q", name)
 	}
 	for _, forbidden := range []string{"_build-syz", "build-syz", "syz-cfg", "verify", "clean-repro"} {
 		require.Nil(t, allCmds[forbidden], "forbidden command %q must not exist", forbidden)
+	}
+
+	netbsdVisible := map[string]bool{}
+	for _, sub := range allCmds["netbsd"].Commands() {
+		if !sub.Hidden {
+			netbsdVisible[sub.Name()] = true
+		}
+	}
+	for _, act := range []string{"build", "install", "qemu", "exec", "symbolize", "prog2c", "extract", "create-image", "crush", "doctor"} {
+		require.True(t, netbsdVisible[act], "missing visible netbsd subcommand %q", act)
 	}
 
 	cli.VisitAllFlags(root, func(c *cobra.Command, f *pflag.Flag) {
@@ -121,7 +126,7 @@ func TestBuildNetBSDDryRunAndSiblingAutoDetect(t *testing.T) {
 	var out, errOut bytes.Buffer
 	err := cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"build", "netbsd", "-jobs", "8",
+		"netbsd", "build", "-jobs", "8",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "-T "+filepath.Join(ws, ".workdir", "kernel", "tools"))
@@ -135,7 +140,7 @@ func TestBuildNetBSDDryRunAndSiblingAutoDetect(t *testing.T) {
 	out.Reset()
 	err = cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"build", "netbsd", "-compiler", "gcc", "-clean", "-distribution",
+		"netbsd", "build", "-compiler", "gcc", "-clean", "-distribution",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "./build.sh")
@@ -160,7 +165,7 @@ func TestInstallNetBSDDryRunAndRemoteCmd(t *testing.T) {
 	var out, errOut bytes.Buffer
 	err := cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"install", "netbsd", "-output", overlay, "-ddb-onpanic", "1", "-netdev", "virtio-net-pci",
+		"netbsd", "install", "-output", overlay, "-ddb-onpanic", "1", "-netdev", "virtio-net-pci",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "qemu-img create -f qcow2 -b "+imgPath+" -F qcow2 "+overlay)
@@ -173,7 +178,7 @@ func TestInstallNetBSDDryRunAndRemoteCmd(t *testing.T) {
 	// Guard against --output == --image
 	err = cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"install", "netbsd", "-output", imgPath,
+		"netbsd", "install", "-output", imgPath,
 	}, &out, &errOut)
 	require.Error(t, err)
 	require.Equal(t, proc.ExitUsage, proc.ExitCode(err))
@@ -243,7 +248,7 @@ func TestExecNetBSDDryRunCrossAndSyzAutoEnable(t *testing.T) {
 	var out, errOut bytes.Buffer
 	err := cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"exec", "netbsd", cFile, "-cross",
+		"netbsd", "exec", cFile, "-cross",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "x86_64--netbsd-gcc --sysroot=")
@@ -255,7 +260,7 @@ func TestExecNetBSDDryRunCrossAndSyzAutoEnable(t *testing.T) {
 	out.Reset()
 	err = cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"exec", "netbsd", syzFile,
+		"netbsd", "exec", syzFile,
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "TARGETOS=netbsd TARGETARCH=amd64 TARGETVMARCH=amd64")
@@ -286,7 +291,7 @@ func TestSymbolizeProg2CExtractCreateImageAndCrushNetBSD(t *testing.T) {
 	var out, errOut bytes.Buffer
 	err := cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"symbolize", "netbsd", "-output", "-",
+		"netbsd", "symbolize", "-output", "-",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "syz-symbolize -os=netbsd -arch=amd64")
@@ -299,7 +304,7 @@ func TestSymbolizeProg2CExtractCreateImageAndCrushNetBSD(t *testing.T) {
 	out.Reset()
 	err = cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"prog2c", "netbsd", syzFile, "-build",
+		"netbsd", "prog2c", syzFile, "-build",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "SOURCEDIR_NETBSD="+filepath.Join(srcDir, "build"))
@@ -315,7 +320,7 @@ func TestSymbolizeProg2CExtractCreateImageAndCrushNetBSD(t *testing.T) {
 	out.Reset()
 	err = cli.Execute(context.Background(), []string{
 		"-workspace", ws,
-		"extract", "netbsd", crashLog, "-quiet",
+		"netbsd", "extract", crashLog, "-quiet",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "getpid()")
@@ -324,7 +329,7 @@ func TestSymbolizeProg2CExtractCreateImageAndCrushNetBSD(t *testing.T) {
 	out.Reset()
 	err = cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"create-image", "netbsd", "-image-version", "10.1", "-name", "dev",
+		"netbsd", "create-image", "-image-version", "10.1", "-name", "dev",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "NetBSD-10.1-amd64.iso")
@@ -333,7 +338,7 @@ func TestSymbolizeProg2CExtractCreateImageAndCrushNetBSD(t *testing.T) {
 
 	err = cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"create-image", "netbsd", "-image-version", "bad-ver",
+		"netbsd", "create-image", "-image-version", "bad-ver",
 	}, &out, &errOut)
 	require.Error(t, err)
 	require.Equal(t, proc.ExitUsage, proc.ExitCode(err))
@@ -363,7 +368,7 @@ func TestSymbolizeProg2CExtractCreateImageAndCrushNetBSD(t *testing.T) {
 	out.Reset()
 	err = cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"crush", "netbsd", "-config", cfgPath, "-infinite=false", "-restart-time", "3m", syzFile,
+		"netbsd", "crush", "-config", cfgPath, "-infinite=false", "-restart-time", "3m", syzFile,
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "syz-crush -config "+cfgPath+" -infinite=false -restart_time=3m "+syzFile)

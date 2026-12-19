@@ -46,7 +46,7 @@ var (
 	}
 )
 
-// ExtractOpts holds all flags for `kia extract ruxos`.
+// ExtractOpts holds all flags for `kia ruxos extract`.
 type ExtractOpts struct {
 	File       string
 	Count      int
@@ -84,7 +84,7 @@ func (e ruxProgEntry) Text() string {
 func (t *Platform) newExtractCommand(rt *platform.Runtime) *cobra.Command {
 	o := &ExtractOpts{}
 	cmd := &cobra.Command{
-		Use:   "ruxos [flags] [target]",
+		Use:   "extract [flags] [target]",
 		Short: "Strip ANSI/spam, de-interleave SMP KASAN logs, and extract candidate RuxOS .prog files",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -349,7 +349,7 @@ func (t *Platform) runExtract(cmd *cobra.Command, rt *platform.Runtime, o *Extra
 		return proc.UsageError("%v", err)
 	}
 	if rt.DryRun {
-		fmt.Fprintf(rt.Stdout, "[dry-run] extract ruxos logs: %s\n", strings.Join(logsToRead, ", "))
+		fmt.Fprintf(rt.Stdout, "[dry-run] ruxos extract logs: %s\n", strings.Join(logsToRead, ", "))
 		return nil
 	}
 

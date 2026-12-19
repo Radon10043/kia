@@ -17,7 +17,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Prog2COpts holds all flags for `kia prog2c openbsd`.
+// Prog2COpts holds all flags for `kia openbsd prog2c`.
 type Prog2COpts struct {
 	File         string
 	Output       string
@@ -44,7 +44,7 @@ type Prog2COpts struct {
 func (t *Platform) newProg2CCommand(rt *platform.Runtime) *cobra.Command {
 	o := &Prog2COpts{}
 	cmd := &cobra.Command{
-		Use:   "openbsd [flags] [file] [-- extra-syz-prog2c-flags...]",
+		Use:   "prog2c [flags] [file] [-- extra-syz-prog2c-flags...]",
 		Short: "Convert an OpenBSD .syz/.prog program to standalone C source",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return t.runProg2C(cmd, rt, o, args)
@@ -101,11 +101,11 @@ func (t *Platform) runProg2C(cmd *cobra.Command, rt *platform.Runtime, o *Prog2C
 	}
 
 	if o.Build && runtime.GOOS != "openbsd" {
-		return proc.UsageError("-build is only supported on an OpenBSD host; compile and run with 'kia exec openbsd'")
+		return proc.UsageError("-build is only supported on an OpenBSD host; compile and run with 'kia openbsd exec'")
 	}
 	for _, ea := range extraArgs {
 		if (ea == "-build" || ea == "-build=true" || ea == "--build" || ea == "--build=true") && runtime.GOOS != "openbsd" {
-			return proc.UsageError("-build is only supported on an OpenBSD host; compile and run with 'kia exec openbsd'")
+			return proc.UsageError("-build is only supported on an OpenBSD host; compile and run with 'kia openbsd exec'")
 		}
 	}
 

@@ -16,7 +16,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// CreateImageOpts holds all flags for `kia create-image ruxos`.
+// CreateImageOpts holds all flags for `kia ruxos create-image`.
 type CreateImageOpts struct {
 	OutDir           string
 	SourceDir        string
@@ -35,7 +35,7 @@ type CreateImageOpts struct {
 func (t *Platform) newCreateImageCommand(rt *platform.Runtime) *cobra.Command {
 	o := &CreateImageOpts{}
 	cmd := &cobra.Command{
-		Use:   "ruxos [flags]",
+		Use:   "create-image [flags]",
 		Short: "Create a RuxOS 9p rootfs directory (with musl ld-musl) and FAT32 scratch.img",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -129,7 +129,7 @@ func (t *Platform) runCreateImage(ctx context.Context, rt *platform.Runtime, o *
 	}
 
 	if rt.DryRun {
-		fmt.Fprintf(rt.Stdout, "[dry-run] create-image ruxos: arch=%s rootfs=%s/rootfs scratch=%s/scratch.img (%dMiB)\n",
+		fmt.Fprintf(rt.Stdout, "[dry-run] ruxos create-image: arch=%s rootfs=%s/rootfs scratch=%s/scratch.img (%dMiB)\n",
 			ruxArch, outAbs, outAbs, o.ScratchSizeMB)
 		return nil
 	}

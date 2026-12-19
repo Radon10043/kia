@@ -19,7 +19,7 @@ import (
 
 var openBSDTunFeatureRe = regexp.MustCompile(`syz_emit_ethernet|syz_extract_tcp_res|NetInjection:true|"tun"\s*:\s*true`)
 
-// ExecOpts holds all flags for `kia exec openbsd`.
+// ExecOpts holds all flags for `kia openbsd exec`.
 type ExecOpts struct {
 	File         string
 	Mode         string
@@ -47,7 +47,7 @@ func (t *Platform) newExecCommand(rt *platform.Runtime) *cobra.Command {
 	ports := t.DefaultPorts()
 	o := &ExecOpts{}
 	cmd := &cobra.Command{
-		Use:   "openbsd [flags] [file] [-- extra-args...]",
+		Use:   "exec [flags] [file] [-- extra-args...]",
 		Short: "Compile or upload and run a C, ELF, or .syz reproducer inside an OpenBSD VM",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return t.runExec(cmd, rt, o, args)

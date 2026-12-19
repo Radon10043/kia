@@ -16,7 +16,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Prog2COpts holds all flags for `kia prog2c fuchsia`.
+// Prog2COpts holds all flags for `kia fuchsia prog2c`.
 type Prog2COpts struct {
 	File         string
 	Output       string
@@ -42,7 +42,7 @@ type Prog2COpts struct {
 func (t *Platform) newProg2CCommand(rt *platform.Runtime) *cobra.Command {
 	o := &Prog2COpts{}
 	cmd := &cobra.Command{
-		Use:   "fuchsia [flags] [FILE] [-- EXTRA_PROG2C_ARGS...]",
+		Use:   "prog2c [flags] [FILE] [-- EXTRA_PROG2C_ARGS...]",
 		Short: "Convert a Fuchsia .syz or .prog file into standalone C reproducer code",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {

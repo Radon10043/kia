@@ -53,7 +53,7 @@ var (
 	}
 )
 
-// CreateImageOpts holds all flags for `kia create-image openbsd`.
+// CreateImageOpts holds all flags for `kia openbsd create-image`.
 type CreateImageOpts struct {
 	OutDir       string
 	ImageVersion string
@@ -81,7 +81,7 @@ func (t *Platform) newCreateImageCommand(rt *platform.Runtime) *cobra.Command {
 		defaultJobs = 2
 	}
 	cmd := &cobra.Command{
-		Use:   "openbsd [flags]",
+		Use:   "create-image [flags]",
 		Short: "Create an unattended OpenBSD QCOW2 VM image and SSH keypair",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -179,7 +179,7 @@ func (t *Platform) runCreateImage(ctx context.Context, rt *platform.Runtime, o *
 	}
 
 	if rt.DryRun {
-		fmt.Fprintf(rt.Stdout, "[dry-run] create-image openbsd: version=%s out=%s key=%s iso=%s\n",
+		fmt.Fprintf(rt.Stdout, "[dry-run] openbsd create-image: version=%s out=%s key=%s iso=%s\n",
 			o.ImageVersion, imgPath, keyPath, isoPath)
 		fmt.Fprintf(rt.Stdout, "[dry-run] qemu-img create -f qcow2 %s.tmp %s\n", imgPath, o.Size)
 		fmt.Fprintf(rt.Stdout, "[dry-run] drive unattended serial installer (up to 3 attempts) + SSH provisioning (port %d)\n", o.SSHPort)

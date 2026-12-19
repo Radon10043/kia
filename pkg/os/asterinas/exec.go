@@ -19,7 +19,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// ExecOpts holds all flags for `kia exec asterinas`.
+// ExecOpts holds all flags for `kia asterinas exec`.
 type ExecOpts struct {
 	File         string
 	Mode         string
@@ -48,7 +48,7 @@ func (t *Platform) newExecCommand(rt *platform.Runtime) *cobra.Command {
 	ports := t.DefaultPorts()
 	o := &ExecOpts{}
 	cmd := &cobra.Command{
-		Use:   "asterinas [flags] [file] [-- extra-args...]",
+		Use:   "exec [flags] [file] [-- extra-args...]",
 		Short: "Compile or upload and run a C, ELF, or .syz reproducer inside an Asterinas VM",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return t.runExec(cmd, rt, o, args)

@@ -351,44 +351,28 @@ func (t *Platform) DoctorChecks(ws workspace.Workspace) []platform.DoctorCheck {
 
 	checkFile("config", paths.ConfigFile, "check config/netbsd/netbsd.config in repository")
 	checkFile("source", filepath.Join(paths.KernelDir, "build.sh"), "clone NetBSD src into "+paths.KernelDir)
-	checkFile("kernel", ResolveNetBSDBinary(filepath.Join(paths.KernelDir, "build", "obj"), "amd64"), "build kernel with: kia build netbsd")
-	checkFile("netbsd.gdb", filepath.Join(paths.KernelDir, "build", "obj", "netbsd.gdb"), "build debug symbols with: kia build netbsd")
-	checkFile("image", paths.ImagePath, "create NetBSD image with: kia create-image netbsd -image-version 10.1")
-	checkFile("ssh-key", paths.SSHKey, "create NetBSD image and key with: kia create-image netbsd -image-version 10.1")
+	checkFile("kernel", ResolveNetBSDBinary(filepath.Join(paths.KernelDir, "build", "obj"), "amd64"), "build kernel with: kia netbsd build")
+	checkFile("netbsd.gdb", filepath.Join(paths.KernelDir, "build", "obj", "netbsd.gdb"), "build debug symbols with: kia netbsd build")
+	checkFile("image", paths.ImagePath, "create NetBSD image with: kia netbsd create-image -image-version 10.1")
+	checkFile("ssh-key", paths.SSHKey, "create NetBSD image and key with: kia netbsd create-image -image-version 10.1")
 	checkFile("syzkaller", filepath.Join(paths.SyzkallerDir, "Makefile"), "clone syzkaller into "+paths.SyzkallerDir+" or pass -syzkaller")
 
 	return checks
 }
 
-// RegisterCommands attaches all NetBSD subcommands to the shared action verbs.
-func (t *Platform) RegisterCommands(rt *platform.Runtime, actions *platform.ActionCommands) {
-	if actions.Build != nil {
-		actions.Build.AddCommand(t.newBuildCommand(rt))
-	}
-	if actions.Install != nil {
-		actions.Install.AddCommand(t.newInstallCommand(rt))
-	}
-	if actions.QEMU != nil {
-		actions.QEMU.AddCommand(t.newQEMUCommand(rt))
-	}
-	if actions.Exec != nil {
-		actions.Exec.AddCommand(t.newExecCommand(rt))
-	}
-	if actions.Symbolize != nil {
-		actions.Symbolize.AddCommand(t.newSymbolizeCommand(rt))
-	}
-	if actions.Prog2C != nil {
-		actions.Prog2C.AddCommand(t.newProg2CCommand(rt))
-	}
-	if actions.Extract != nil {
-		actions.Extract.AddCommand(t.newExtractCommand(rt))
-	}
-	if actions.CreateImage != nil {
-		actions.CreateImage.AddCommand(t.newCreateImageCommand(rt))
-	}
-	if actions.Crush != nil {
-		actions.Crush.AddCommand(t.newCrushCommand(rt))
-	}
+// RegisterCommands attaches all NetBSD action subcommands under the `netbsd` command.
+func (t *Platform) RegisterCommands(rt *platform.Runtime, osCmd *cobra.Command) {
+	osCmd.AddCommand(
+		t.newBuildCommand(rt),
+		t.newInstallCommand(rt),
+		t.newQEMUCommand(rt),
+		t.newExecCommand(rt),
+		t.newSymbolizeCommand(rt),
+		t.newProg2CCommand(rt),
+		t.newExtractCommand(rt),
+		t.newCreateImageCommand(rt),
+		t.newCrushCommand(rt),
+	)
 }
 
 func splitPositionalAndExtra(cmd *cobra.Command, args []string, maxPositional int) (positional, extra []string, err error) {

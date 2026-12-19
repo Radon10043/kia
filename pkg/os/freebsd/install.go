@@ -18,7 +18,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// InstallOpts holds all flags for `kia install freebsd`.
+// InstallOpts holds all flags for `kia freebsd install`.
 type InstallOpts struct {
 	Image   string
 	Output  string
@@ -45,7 +45,7 @@ func (t *Platform) newInstallCommand(rt *platform.Runtime) *cobra.Command {
 	}
 
 	cmd := &cobra.Command{
-		Use:   "freebsd [flags]",
+		Use:   "install [flags]",
 		Short: "Install a built FreeBSD /boot/kernel tree into a QCOW2 VM image or overlay",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -138,7 +138,7 @@ func (t *Platform) runInstall(ctx context.Context, rt *platform.Runtime, o *Inst
 	}
 	kernelBin := filepath.Join(distAbs, "boot", "kernel", "kernel")
 	if !isRegularFile(kernelBin) {
-		return proc.UsageError("built FreeBSD kernel %q does not exist; run 'kia build freebsd' first", kernelBin)
+		return proc.UsageError("built FreeBSD kernel %q does not exist; run 'kia freebsd build' first", kernelBin)
 	}
 
 	logPath := o.LogFile

@@ -32,7 +32,7 @@ var (
 	}
 )
 
-// BuildOpts holds all flags for `kia build blueos`.
+// BuildOpts holds all flags for `kia blueos build`.
 type BuildOpts struct {
 	SourceDir    string
 	Config       string
@@ -74,7 +74,7 @@ type ParsedBuildConfig struct {
 func (t *Platform) newBuildCommand(rt *platform.Runtime) *cobra.Command {
 	o := &BuildOpts{}
 	cmd := &cobra.Command{
-		Use:   "blueos [flags]",
+		Use:   "build [flags]",
 		Short: "Build BlueOS kernel.all and kernel.bin via gnrt, GN, and Ninja from a BlueOS TOML config",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

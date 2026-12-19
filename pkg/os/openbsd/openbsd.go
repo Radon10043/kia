@@ -202,7 +202,7 @@ func (t *Platform) DoctorChecks(ws workspace.Workspace) []platform.DoctorCheck {
 			Name:   "image",
 			Status: platform.DoctorWarn,
 			Detail: fmt.Sprintf("missing %s", paths.ImagePath),
-			Hint:   "run 'kia create-image openbsd -image-version 8.0' or pass -image",
+			Hint:   "run 'kia openbsd create-image -image-version 8.0' or pass -image",
 		})
 	}
 
@@ -235,7 +235,7 @@ func (t *Platform) DoctorChecks(ws workspace.Workspace) []platform.DoctorCheck {
 			Name:   "bsd.gdb",
 			Status: platform.DoctorWarn,
 			Detail: fmt.Sprintf("not built under %s/obj", paths.KernelDir),
-			Hint:   "run 'kia build openbsd'",
+			Hint:   "run 'kia openbsd build'",
 		})
 	}
 
@@ -260,17 +260,19 @@ func (t *Platform) DoctorChecks(ws workspace.Workspace) []platform.DoctorCheck {
 	return checks
 }
 
-// RegisterCommands attaches all OpenBSD subcommands to the shared action verbs.
-func (t *Platform) RegisterCommands(rt *platform.Runtime, actions *platform.ActionCommands) {
-	actions.Build.AddCommand(t.newBuildCommand(rt))
-	actions.Install.AddCommand(t.newInstallCommand(rt))
-	actions.QEMU.AddCommand(t.newQEMUCommand(rt))
-	actions.Exec.AddCommand(t.newExecCommand(rt))
-	actions.Symbolize.AddCommand(t.newSymbolizeCommand(rt))
-	actions.Prog2C.AddCommand(t.newProg2CCommand(rt))
-	actions.Extract.AddCommand(t.newExtractCommand(rt))
-	actions.CreateImage.AddCommand(t.newCreateImageCommand(rt))
-	actions.Crush.AddCommand(t.newCrushCommand(rt))
+// RegisterCommands attaches all OpenBSD action subcommands under the `openbsd` command.
+func (t *Platform) RegisterCommands(rt *platform.Runtime, osCmd *cobra.Command) {
+	osCmd.AddCommand(
+		t.newBuildCommand(rt),
+		t.newInstallCommand(rt),
+		t.newQEMUCommand(rt),
+		t.newExecCommand(rt),
+		t.newSymbolizeCommand(rt),
+		t.newProg2CCommand(rt),
+		t.newExtractCommand(rt),
+		t.newCreateImageCommand(rt),
+		t.newCrushCommand(rt),
+	)
 }
 
 // BuildSyzTarget implements platform.SyzTargetBuilder so pkg/syz can lazily

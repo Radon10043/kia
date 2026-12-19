@@ -15,7 +15,7 @@ var linuxCrashStartRe = regexp.MustCompile(
 	`BUG:|KASAN:|UBSAN:|KMSAN:|KCSAN:|WARNING:|Oops:|Kernel panic|general protection fault|unable to handle|kernel BUG at|INFO: task .* blocked|INFO: possible circular locking dependency|INFO: rcu_.* detected stalls|watchdog: BUG: soft lockup|NMI watchdog: Watchdog detected hard LOCKUP`,
 )
 
-// ExtractOpts holds all flags for `kia extract linux`.
+// ExtractOpts holds all flags for `kia linux extract`.
 type ExtractOpts struct {
 	File       string
 	Output     string
@@ -33,7 +33,7 @@ type ExtractOpts struct {
 func (t *Platform) newExtractCommand(rt *platform.Runtime) *cobra.Command {
 	o := &ExtractOpts{}
 	cmd := &cobra.Command{
-		Use:   "linux [flags] [INPUT]",
+		Use:   "extract [flags] [INPUT]",
 		Short: "Extract minimal .syz programs and crash summaries from Linux logs",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {

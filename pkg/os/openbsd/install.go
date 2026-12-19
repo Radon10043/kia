@@ -18,7 +18,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// InstallOpts holds all flags for `kia install openbsd`.
+// InstallOpts holds all flags for `kia openbsd install`.
 type InstallOpts struct {
 	Image   string
 	Output  string
@@ -44,7 +44,7 @@ func (t *Platform) newInstallCommand(rt *platform.Runtime) *cobra.Command {
 	}
 
 	cmd := &cobra.Command{
-		Use:   "openbsd [flags]",
+		Use:   "install [flags]",
 		Short: "Install a built OpenBSD /bsd kernel into a QCOW2 VM image or overlay",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -143,7 +143,7 @@ func (t *Platform) runInstall(ctx context.Context, rt *platform.Runtime, o *Inst
 	}
 	bsdBin := ResolveBSDBinary(dirArg)
 	if !isRegularFile(bsdBin) {
-		return proc.UsageError("built OpenBSD kernel %q does not exist; run 'kia build openbsd' first", bsdBin)
+		return proc.UsageError("built OpenBSD kernel %q does not exist; run 'kia openbsd build' first", bsdBin)
 	}
 	bsdAbs, err := realPathAbs(bsdBin)
 	if err != nil {

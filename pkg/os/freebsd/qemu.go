@@ -14,7 +14,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// QEMUOpts holds all flags for `kia qemu freebsd`.
+// QEMUOpts holds all flags for `kia freebsd qemu`.
 type QEMUOpts struct {
 	platform.CommonQEMUOpts
 	GDB        bool
@@ -27,7 +27,7 @@ func (t *Platform) newQEMUCommand(rt *platform.Runtime) *cobra.Command {
 	ports := t.DefaultPorts()
 	o := &QEMUOpts{}
 	cmd := &cobra.Command{
-		Use:   "freebsd [flags] [-- EXTRA_QEMU_ARGS...]",
+		Use:   "qemu [flags] [-- EXTRA_QEMU_ARGS...]",
 		Short: "Boot a FreeBSD QCOW2 VM image under QEMU",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -143,7 +143,7 @@ func (t *Platform) runQEMU(ctx context.Context, rt *platform.Runtime, o *QEMUOpt
 		imgPath = paths.ImagePath
 	}
 	if !isRegularFile(imgPath) {
-		return proc.UsageError("FreeBSD image %q does not exist (hint: create one with 'kia create-image freebsd -image-version 15.0' or pass -image)", imgPath)
+		return proc.UsageError("FreeBSD image %q does not exist (hint: create one with 'kia freebsd create-image -image-version 15.0' or pass -image)", imgPath)
 	}
 	imgAbs, err := realPathAbs(imgPath)
 	if err != nil {

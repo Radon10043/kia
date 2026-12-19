@@ -10,7 +10,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// CrushOpts holds all flags for `kia crush ruxos`.
+// CrushOpts holds all flags for `kia ruxos crush`.
 type CrushOpts struct {
 	platform.CommonCrushOpts
 }
@@ -18,7 +18,7 @@ type CrushOpts struct {
 func (t *Platform) newCrushCommand(rt *platform.Runtime) *cobra.Command {
 	o := &CrushOpts{}
 	cmd := &cobra.Command{
-		Use:   "ruxos [flags] [REPRO] [-- EXTRA_CRUSH_ARGS...]",
+		Use:   "crush [flags] [REPRO] [-- EXTRA_CRUSH_ARGS...]",
 		Short: "Validate a user-edited RuxOS syz-crush config, ensure tools, and run syz-crush",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {

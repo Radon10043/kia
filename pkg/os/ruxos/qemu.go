@@ -16,7 +16,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// QEMUOpts holds all flags for `kia qemu ruxos`.
+// QEMUOpts holds all flags for `kia ruxos qemu`.
 type QEMUOpts struct {
 	KernelDir     string
 	Rootfs        string
@@ -46,7 +46,7 @@ type QEMUOpts struct {
 func (t *Platform) newQEMUCommand(rt *platform.Runtime) *cobra.Command {
 	o := &QEMUOpts{}
 	cmd := &cobra.Command{
-		Use:   "ruxos [flags] [--] [GUEST_ELF [GUEST_ARGS...]]",
+		Use:   "qemu [flags] [--] [GUEST_ELF [GUEST_ARGS...]]",
 		Short: "Boot RuxOS in QEMU with an isolated temporary 9p rootfs copy",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return t.runQEMU(cmd.Context(), rt, o, args)
@@ -238,7 +238,7 @@ func (t *Platform) runQEMU(ctx context.Context, rt *platform.Runtime, o *QEMUOpt
 		imageDir = filepath.Dir(absR)
 	}
 	if !isDir(rootfs) {
-		return proc.UsageError("RuxOS rootfs directory not found: %q (create it with 'kia create-image ruxos')", rootfs)
+		return proc.UsageError("RuxOS rootfs directory not found: %q (create it with 'kia ruxos create-image')", rootfs)
 	}
 	rootfsAbs, _ := realPathAbs(rootfs)
 

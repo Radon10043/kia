@@ -20,7 +20,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// ExecOpts holds all flags for `kia exec linux`.
+// ExecOpts holds all flags for `kia linux exec`.
 type ExecOpts struct {
 	platform.CommonExecOpts
 
@@ -49,7 +49,7 @@ func (t *Platform) newExecCommand(rt *platform.Runtime) *cobra.Command {
 	ports := t.DefaultPorts()
 	o := &ExecOpts{}
 	cmd := &cobra.Command{
-		Use:   "linux [flags] [FILE] [-- EXTRA_ARGS...]",
+		Use:   "exec [flags] [FILE] [-- EXTRA_ARGS...]",
 		Short: "Run a C source file, ELF binary, or .syz/.prog program inside a Linux VM",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {

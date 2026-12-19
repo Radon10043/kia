@@ -259,15 +259,15 @@ func TestRuxOSDryRuns(t *testing.T) {
 		args     []string
 		contains string
 	}{
-		{"build", []string{"-workspace", ws, "-dry-run", "build", "ruxos"}, "ARCH=x86_64"},
-		{"create-image", []string{"-workspace", ws, "-dry-run", "create-image", "ruxos"}, "scratch.img"},
-		{"qemu", []string{"-workspace", ws, "-dry-run", "qemu", "ruxos", "--", "/bin/repro"}, ";/bin/repro;"},
-		{"exec-c", []string{"-workspace", ws, "-dry-run", "exec", "ruxos", filepath.Join(ws, ".workdir", "repro", "repro.c")}, "-mno-red-zone"},
-		{"exec-syz-via-c", []string{"-workspace", ws, "-dry-run", "exec", "ruxos", "-via-c", filepath.Join(ws, ".workdir", "repro", "repro.syz")}, "syz-prog2c"},
-		{"prog2c", []string{"-workspace", ws, "-dry-run", "prog2c", "ruxos"}, "no-fork=true"},
-		{"extract", []string{"-workspace", ws, "-dry-run", "extract", "ruxos"}, "extract ruxos"},
-		{"symbolize", []string{"-workspace", ws, "-dry-run", "symbolize", "ruxos"}, "syz-symbolize"},
-		{"crush", []string{"-workspace", ws, "-dry-run", "crush", "ruxos", "-config", crushCfg, filepath.Join(ws, ".workdir", "repro", "repro.syz")}, "syz-crush"},
+		{"build", []string{"-workspace", ws, "-dry-run", "ruxos", "build"}, "ARCH=x86_64"},
+		{"create-image", []string{"-workspace", ws, "-dry-run", "ruxos", "create-image"}, "scratch.img"},
+		{"qemu", []string{"-workspace", ws, "-dry-run", "ruxos", "qemu", "--", "/bin/repro"}, ";/bin/repro;"},
+		{"exec-c", []string{"-workspace", ws, "-dry-run", "ruxos", "exec", filepath.Join(ws, ".workdir", "repro", "repro.c")}, "-mno-red-zone"},
+		{"exec-syz-via-c", []string{"-workspace", ws, "-dry-run", "ruxos", "exec", "-via-c", filepath.Join(ws, ".workdir", "repro", "repro.syz")}, "syz-prog2c"},
+		{"prog2c", []string{"-workspace", ws, "-dry-run", "ruxos", "prog2c"}, "no-fork=true"},
+		{"extract", []string{"-workspace", ws, "-dry-run", "ruxos", "extract"}, "ruxos extract"},
+		{"symbolize", []string{"-workspace", ws, "-dry-run", "ruxos", "symbolize"}, "syz-symbolize"},
+		{"crush", []string{"-workspace", ws, "-dry-run", "ruxos", "crush", "-config", crushCfg, filepath.Join(ws, ".workdir", "repro", "repro.syz")}, "syz-crush"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

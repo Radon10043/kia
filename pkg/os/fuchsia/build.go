@@ -12,7 +12,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// BuildOpts holds flags for `kia build fuchsia`.
+// BuildOpts holds flags for `kia fuchsia build`.
 type BuildOpts struct {
 	SourceDir       string
 	Config          string
@@ -71,7 +71,7 @@ type rawArtifactsConf struct {
 func (t *Platform) newBuildCommand(rt *platform.Runtime) *cobra.Command {
 	o := &BuildOpts{}
 	cmd := &cobra.Command{
-		Use:   "fuchsia [flags] [-- EXTRA_FX_BUILD_ARGS...]",
+		Use:   "build [flags] [-- EXTRA_FX_BUILD_ARGS...]",
 		Short: "Configure and build a Fuchsia (Zircon) tree via fx set and fx build",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {

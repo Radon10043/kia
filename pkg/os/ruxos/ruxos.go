@@ -12,6 +12,7 @@ import (
 	"github.com/Radon10043/kia/pkg/platform"
 	"github.com/Radon10043/kia/pkg/proc"
 	"github.com/Radon10043/kia/pkg/workspace"
+	"github.com/spf13/cobra"
 )
 
 func init() {
@@ -143,26 +144,26 @@ func (t *Platform) DoctorChecks(ws workspace.Workspace) []platform.DoctorCheck {
 			Name:   "rootfs",
 			Status: platform.DoctorWarn,
 			Detail: fmt.Sprintf("missing %s/rootfs", paths.ImagePath),
-			Hint:   "run 'kia create-image ruxos'",
+			Hint:   "run 'kia ruxos create-image'",
 		})
 	}
 
 	return checks
 }
 
-// RegisterCommands attaches all RuxOS subcommands to the shared action verbs.
-func (t *Platform) RegisterCommands(rt *platform.Runtime, actions *platform.ActionCommands) {
-	actions.Build.AddCommand(t.newBuildCommand(rt))
-	actions.CreateImage.AddCommand(t.newCreateImageCommand(rt))
-	actions.QEMU.AddCommand(t.newQEMUCommand(rt))
-	actions.Exec.AddCommand(t.newExecCommand(rt))
-	actions.Prog2C.AddCommand(t.newProg2CCommand(rt))
-	actions.Extract.AddCommand(t.newExtractCommand(rt))
-	actions.Symbolize.AddCommand(t.newSymbolizeCommand(rt))
-	actions.Crush.AddCommand(t.newCrushCommand(rt))
-	if actions.InternalRunner != nil {
-		actions.InternalRunner.AddCommand(t.newInternalRunnerCommand(rt))
-	}
+// RegisterCommands attaches all RuxOS action subcommands under the `ruxos` command.
+func (t *Platform) RegisterCommands(rt *platform.Runtime, osCmd *cobra.Command) {
+	osCmd.AddCommand(
+		t.newBuildCommand(rt),
+		t.newCreateImageCommand(rt),
+		t.newQEMUCommand(rt),
+		t.newExecCommand(rt),
+		t.newProg2CCommand(rt),
+		t.newExtractCommand(rt),
+		t.newSymbolizeCommand(rt),
+		t.newCrushCommand(rt),
+		t.newInternalRunnerCommand(rt),
+	)
 }
 
 // BuildSyzTarget builds Linux-ABI syz-execprog and optional RuxOS executor_ruxos target.

@@ -13,7 +13,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// SymbolizeOpts holds all flags for `kia symbolize fuchsia`.
+// SymbolizeOpts holds all flags for `kia fuchsia symbolize`.
 type SymbolizeOpts struct {
 	platform.CommonSymbolizeOpts
 	OutDirOut         string
@@ -24,7 +24,7 @@ type SymbolizeOpts struct {
 func (t *Platform) newSymbolizeCommand(rt *platform.Runtime) *cobra.Command {
 	o := &SymbolizeOpts{}
 	cmd := &cobra.Command{
-		Use:   "fuchsia [flags] [logfile]",
+		Use:   "symbolize [flags] [logfile]",
 		Short: "Clean and symbolize a Fuchsia (Zircon or Starnix) console or crash log",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -127,7 +127,7 @@ func (t *Platform) runSymbolize(cmd *cobra.Command, rt *platform.Runtime, o *Sym
 		}
 		zirconELF := filepath.Join(objAbs, "zircon.elf")
 		if !isRegularFile(zirconELF) {
-			return proc.UsageError("%q not found (hint: build with 'kia build fuchsia', stage with 'kia create-image fuchsia', or pass -objdir)", zirconELF)
+			return proc.UsageError("%q not found (hint: build with 'kia fuchsia build', stage with 'kia fuchsia create-image', or pass -objdir)", zirconELF)
 		}
 
 		cleanLogPath := filepath.Join(tmpDir, "kernel.clean.log")

@@ -14,7 +14,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// BuildOpts holds flags for `kia build netbsd`.
+// BuildOpts holds flags for `kia netbsd build`.
 type BuildOpts struct {
 	SourceDir    string
 	Config       string
@@ -38,7 +38,7 @@ func (t *Platform) newBuildCommand(rt *platform.Runtime) *cobra.Command {
 	}
 
 	cmd := &cobra.Command{
-		Use:   "netbsd [flags]",
+		Use:   "build [flags]",
 		Short: "Cross-build or natively build a NetBSD kernel via ./build.sh",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

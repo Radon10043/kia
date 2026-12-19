@@ -25,7 +25,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// BuildOpts holds all flags for `kia build openbsd`.
+// BuildOpts holds all flags for `kia openbsd build`.
 type BuildOpts struct {
 	SourceDir string
 	Config    string
@@ -60,7 +60,7 @@ func (t *Platform) newBuildCommand(rt *platform.Runtime) *cobra.Command {
 		defaultJobs = 2
 	}
 	cmd := &cobra.Command{
-		Use:   "openbsd [flags]",
+		Use:   "build [flags]",
 		Short: "Build OpenBSD bsd and bsd.gdb (natively on OpenBSD or via cached build VM on Linux)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -255,7 +255,7 @@ func (t *Platform) buildViaLinuxVM(ctx context.Context, rt *platform.Runtime, o 
 		imgPath = DefaultDevImage(rt.Workspace)
 	}
 	if !isRegularFile(imgPath) {
-		return proc.UsageError("OpenBSD build VM image %q does not exist (pass -image or create one with 'kia create-image openbsd')", imgPath)
+		return proc.UsageError("OpenBSD build VM image %q does not exist (pass -image or create one with 'kia openbsd create-image')", imgPath)
 	}
 	imgAbs, err := realPathAbs(imgPath)
 	if err != nil {

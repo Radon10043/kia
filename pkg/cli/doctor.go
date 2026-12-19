@@ -32,37 +32,7 @@ func newDoctorCommand(rt *platform.Runtime) *cobra.Command {
 			} else {
 				targets = platform.All()
 			}
-
-			checks := hostDoctorChecks(rt.Workspace)
-			for _, t := range targets {
-				checks = append(checks, t.DoctorChecks(rt.Workspace)...)
-			}
-
-			if asJSON {
-				enc := json.NewEncoder(rt.Stdout)
-				enc.SetIndent("", "  ")
-				if err := enc.Encode(checks); err != nil {
-					return err
-				}
-			} else {
-				for _, c := range checks {
-					tag := strings.ToUpper(string(c.Status))
-					fmt.Fprintf(rt.Stdout, "[%-4s] %-7s %-20s %s\n", tag, c.Scope, c.Name, c.Detail)
-					if c.Hint != "" && c.Status != platform.DoctorOK {
-						fmt.Fprintf(rt.Stdout, "       hint: %s\n", c.Hint)
-					}
-				}
-			}
-
-			for _, c := range checks {
-				if c.Status == platform.DoctorFail {
-					return &proc.ExitError{Code: proc.ExitFailure, Err: fmt.Errorf("doctor found failing prerequisite(s)")}
-				}
-				if strict && c.Status == platform.DoctorWarn {
-					return &proc.ExitError{Code: proc.ExitFailure, Err: fmt.Errorf("doctor -strict found warning(s)")}
-				}
-			}
-			return nil
+			return runDoctor(rt, targets, asJSON, strict)
 		},
 	}
 
@@ -70,6 +40,58 @@ func newDoctorCommand(rt *platform.Runtime) *cobra.Command {
 	fs.BoolVar(&asJSON, "json", false, "output check results as JSON")
 	fs.BoolVar(&strict, "strict", false, "treat warnings as failures (exit code 1)")
 	return cmd
+}
+
+func newOSDoctorCommand(rt *platform.Runtime, target platform.Platform) *cobra.Command {
+	var asJSON bool
+	var strict bool
+
+	cmd := &cobra.Command{
+		Use:   "doctor",
+		Short: fmt.Sprintf("Check host and %s prerequisites", osDisplayName(target.Name())),
+		Args:  cobra.NoArgs,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			return runDoctor(rt, []platform.Platform{target}, asJSON, strict)
+		},
+	}
+
+	fs := cmd.Flags()
+	fs.BoolVar(&asJSON, "json", false, "output check results as JSON")
+	fs.BoolVar(&strict, "strict", false, "treat warnings as failures (exit code 1)")
+	return cmd
+}
+
+func runDoctor(rt *platform.Runtime, targets []platform.Platform, asJSON, strict bool) error {
+	checks := hostDoctorChecks(rt.Workspace)
+	for _, t := range targets {
+		checks = append(checks, t.DoctorChecks(rt.Workspace)...)
+	}
+
+	if asJSON {
+		enc := json.NewEncoder(rt.Stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(checks); err != nil {
+			return err
+		}
+	} else {
+		for _, c := range checks {
+			tag := strings.ToUpper(string(c.Status))
+			fmt.Fprintf(rt.Stdout, "[%-4s] %-7s %-20s %s\n", tag, c.Scope, c.Name, c.Detail)
+			if c.Hint != "" && c.Status != platform.DoctorOK {
+				fmt.Fprintf(rt.Stdout, "       hint: %s\n", c.Hint)
+			}
+		}
+	}
+
+	for _, c := range checks {
+		if c.Status == platform.DoctorFail {
+			return &proc.ExitError{Code: proc.ExitFailure, Err: fmt.Errorf("doctor found failing prerequisite(s)")}
+		}
+		if strict && c.Status == platform.DoctorWarn {
+			return &proc.ExitError{Code: proc.ExitFailure, Err: fmt.Errorf("doctor -strict found warning(s)")}
+		}
+	}
+	return nil
 }
 
 func hostDoctorChecks(ws workspace.Workspace) []platform.DoctorCheck {

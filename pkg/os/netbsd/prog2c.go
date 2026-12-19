@@ -14,7 +14,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Prog2COpts holds all flags for `kia prog2c netbsd`.
+// Prog2COpts holds all flags for `kia netbsd prog2c`.
 type Prog2COpts struct {
 	File         string
 	Output       string
@@ -41,7 +41,7 @@ type Prog2COpts struct {
 func (t *Platform) newProg2CCommand(rt *platform.Runtime) *cobra.Command {
 	o := &Prog2COpts{}
 	cmd := &cobra.Command{
-		Use:   "netbsd [flags] [FILE] [-- EXTRA_PROG2C_ARGS...]",
+		Use:   "prog2c [flags] [FILE] [-- EXTRA_PROG2C_ARGS...]",
 		Short: "Convert a NetBSD .syz or .prog file into standalone C reproducer code",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -282,7 +282,7 @@ func (t *Platform) runProg2C(cmd *cobra.Command, rt *platform.Runtime, o *Prog2C
 			}
 		}
 		if sysrootRoot == "" {
-			return proc.UsageError("-build requires NetBSD tools/ and dest/ sysroot; pass -sourcedir <DIR> or omit -build and compile inside the VM ('kia exec netbsd')")
+			return proc.UsageError("-build requires NetBSD tools/ and dest/ sysroot; pass -sourcedir <DIR> or omit -build and compile inside the VM ('kia netbsd exec')")
 		}
 	}
 	if sysrootRoot != "" {

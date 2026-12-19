@@ -16,7 +16,7 @@ var openBSDCrashStartRe = regexp.MustCompile(
 	`^(?:panic:|uvm_fault\(|kernel:\s+.*trap|witness:|lock order reversal:|cleaned vnode:|Stopped at\s)`,
 )
 
-// ExtractOpts holds all flags for `kia extract openbsd`.
+// ExtractOpts holds all flags for `kia openbsd extract`.
 type ExtractOpts struct {
 	File       string
 	Output     string
@@ -34,7 +34,7 @@ type ExtractOpts struct {
 func (t *Platform) newExtractCommand(rt *platform.Runtime) *cobra.Command {
 	o := &ExtractOpts{}
 	cmd := &cobra.Command{
-		Use:   "openbsd [flags] [INPUT]",
+		Use:   "extract [flags] [INPUT]",
 		Short: "Extract minimal .syz programs and crash summaries from OpenBSD logs",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -81,7 +81,7 @@ func (t *Platform) runExtract(rt *platform.Runtime, o *ExtractOpts, args []strin
 		return proc.UsageError("input log or directory %q does not exist", input)
 	}
 	if rt.DryRun {
-		fmt.Fprintf(rt.Stdout, "[dry-run] extract openbsd input=%s mode=%s output=%s\n", input, o.Mode, o.Output)
+		fmt.Fprintf(rt.Stdout, "[dry-run] openbsd extract input=%s mode=%s output=%s\n", input, o.Mode, o.Output)
 		return nil
 	}
 

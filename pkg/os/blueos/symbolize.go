@@ -48,7 +48,7 @@ var (
 	syzfailLineRe  = regexp.MustCompile(`(?m)^SYZFAIL:\s*([^\n]+)`)
 )
 
-// SymbolizeOpts holds all flags for `kia symbolize blueos`.
+// SymbolizeOpts holds all flags for `kia blueos symbolize`.
 type SymbolizeOpts struct {
 	platform.CommonSymbolizeOpts
 }
@@ -61,7 +61,7 @@ type dwarfFrame struct {
 func (t *Platform) newSymbolizeCommand(rt *platform.Runtime) *cobra.Command {
 	o := &SymbolizeOpts{}
 	cmd := &cobra.Command{
-		Use:   "blueos [flags] [logfile]",
+		Use:   "symbolize [flags] [logfile]",
 		Short: "Clean and symbolize a BlueOS serial, panic, trap, or KASAN crash log",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -197,7 +197,7 @@ func (t *Platform) runSymbolize(cmd *cobra.Command, rt *platform.Runtime, o *Sym
 		return proc.UsageError("kernel path %q does not exist", objArg)
 	}
 	if kernelELF == "" {
-		return proc.UsageError("kernel.all not found in %q (build with 'kia build blueos' or pass -objdir <elf>)", kernelDir)
+		return proc.UsageError("kernel.all not found in %q (build with 'kia blueos build' or pass -objdir <elf>)", kernelDir)
 	}
 
 	kernelSrc := o.SourceDir

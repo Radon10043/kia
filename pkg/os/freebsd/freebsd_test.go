@@ -76,7 +76,7 @@ func TestFreeBSDBuildInstallQEMUExecDryRun(t *testing.T) {
 	// build dry-run
 	var out, errOut bytes.Buffer
 	err := cli.Execute(context.Background(), []string{
-		"-workspace", ws, "-dry-run", "build", "freebsd", "-jobs", "8",
+		"-workspace", ws, "-dry-run", "freebsd", "build", "-jobs", "8",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "MAKEOBJDIRPREFIX="+filepath.Join(srcDir, "build"))
@@ -88,7 +88,7 @@ func TestFreeBSDBuildInstallQEMUExecDryRun(t *testing.T) {
 	ov := filepath.Join(ws, ".workdir", "repro", "fb.qcow2")
 	out.Reset()
 	err = cli.Execute(context.Background(), []string{
-		"-workspace", ws, "-dry-run", "install", "freebsd", "-output", ov, "-no-debug",
+		"-workspace", ws, "-dry-run", "freebsd", "install", "-output", ov, "-no-debug",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "qemu-img create -f qcow2 -b "+imgPath+" -F qcow2 "+ov)
@@ -98,7 +98,7 @@ func TestFreeBSDBuildInstallQEMUExecDryRun(t *testing.T) {
 	// qemu dry-run
 	out.Reset()
 	err = cli.Execute(context.Background(), []string{
-		"-workspace", ws, "-dry-run", "qemu", "freebsd", "-gdb", "-qmp-port", "0",
+		"-workspace", ws, "-dry-run", "freebsd", "qemu", "-gdb", "-qmp-port", "0",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "-gdb tcp:127.0.0.1:1234")
@@ -114,12 +114,12 @@ func TestFreeBSDBuildInstallQEMUExecDryRun(t *testing.T) {
 	require.NoError(t, os.WriteFile(syzFile, []byte("# {\"procs\":4,\"repeat\":false}\ngetpid()\n"), 0o644))
 
 	out.Reset()
-	err = cli.Execute(context.Background(), []string{"-workspace", ws, "-dry-run", "exec", "freebsd", cFile}, &out, &errOut)
+	err = cli.Execute(context.Background(), []string{"-workspace", ws, "-dry-run", "freebsd", "exec", cFile}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "cc repro.c -pthread -o repro.out")
 
 	out.Reset()
-	err = cli.Execute(context.Background(), []string{"-workspace", ws, "-dry-run", "exec", "freebsd", syzFile}, &out, &errOut)
+	err = cli.Execute(context.Background(), []string{"-workspace", ws, "-dry-run", "freebsd", "exec", syzFile}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "-os=freebsd -arch=amd64 -sandbox=none -enable=all -repeat=1 -procs=4")
 
@@ -128,29 +128,29 @@ func TestFreeBSDBuildInstallQEMUExecDryRun(t *testing.T) {
 	require.NoError(t, os.WriteFile(logFile, []byte("executing program 0:\ngetpid()\npanic: KASAN fault\n"), 0o644))
 
 	out.Reset()
-	err = cli.Execute(context.Background(), []string{"-workspace", ws, "-dry-run", "symbolize", "freebsd", "-output", "-"}, &out, &errOut)
+	err = cli.Execute(context.Background(), []string{"-workspace", ws, "-dry-run", "freebsd", "symbolize", "-output", "-"}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "syz-symbolize -os=freebsd -arch=amd64")
 	require.Contains(t, out.String(), "-kernel_obj="+filepath.Join(srcDir, "build", "obj", "amd64", "MYFREEBSD"))
 	require.NotContains(t, out.String(), "-outdir=")
 
 	out.Reset()
-	err = cli.Execute(context.Background(), []string{"-workspace", ws, "-dry-run", "prog2c", "freebsd", syzFile}, &out, &errOut)
+	err = cli.Execute(context.Background(), []string{"-workspace", ws, "-dry-run", "freebsd", "prog2c", syzFile}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "syz-prog2c -os=freebsd -arch=amd64")
 
 	// -build rejected on Linux
-	err = cli.Execute(context.Background(), []string{"-workspace", ws, "-dry-run", "prog2c", "freebsd", syzFile, "--", "-build"}, &out, &errOut)
+	err = cli.Execute(context.Background(), []string{"-workspace", ws, "-dry-run", "freebsd", "prog2c", syzFile, "--", "-build"}, &out, &errOut)
 	require.Error(t, err)
 	require.Equal(t, proc.ExitUsage, proc.ExitCode(err))
 
 	out.Reset()
-	err = cli.Execute(context.Background(), []string{"-workspace", ws, "extract", "freebsd", logFile, "-quiet"}, &out, &errOut)
+	err = cli.Execute(context.Background(), []string{"-workspace", ws, "freebsd", "extract", logFile, "-quiet"}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "getpid()")
 
 	out.Reset()
-	err = cli.Execute(context.Background(), []string{"-workspace", ws, "-dry-run", "create-image", "freebsd", "-image-version", "15.0", "-kernel-version", "15.0.0"}, &out, &errOut)
+	err = cli.Execute(context.Background(), []string{"-workspace", ws, "-dry-run", "freebsd", "create-image", "-image-version", "15.0", "-kernel-version", "15.0.0"}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "FreeBSD-15.0-RELEASE-amd64-ufs.qcow2.xz")
 	require.Contains(t, out.String(), "15.0.0.qcow2")
@@ -164,7 +164,7 @@ func TestFreeBSDBuildInstallQEMUExecDryRun(t *testing.T) {
 	cfgPath := filepath.Join(reproDir, "repro.cfg")
 	require.NoError(t, os.WriteFile(cfgPath, cfgBytes, 0o644))
 	out.Reset()
-	err = cli.Execute(context.Background(), []string{"-workspace", ws, "-dry-run", "crush", "freebsd", "-config", cfgPath, "-infinite=false", syzFile}, &out, &errOut)
+	err = cli.Execute(context.Background(), []string{"-workspace", ws, "-dry-run", "freebsd", "crush", "-config", cfgPath, "-infinite=false", syzFile}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "syz-crush -config "+cfgPath+" -infinite=false "+syzFile)
 }

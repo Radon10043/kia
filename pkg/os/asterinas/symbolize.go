@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// SymbolizeOpts holds all flags for `kia symbolize asterinas`.
+// SymbolizeOpts holds all flags for `kia asterinas symbolize`.
 type SymbolizeOpts struct {
 	LogFile      string
 	OutDir       string
@@ -25,7 +25,7 @@ type SymbolizeOpts struct {
 func (t *Platform) newSymbolizeCommand(rt *platform.Runtime) *cobra.Command {
 	o := &SymbolizeOpts{}
 	cmd := &cobra.Command{
-		Use:   "asterinas [flags] [logfile]",
+		Use:   "symbolize [flags] [logfile]",
 		Short: "Clean and symbolize an Asterinas kernel serial console or crash log",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

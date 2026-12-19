@@ -51,9 +51,14 @@ Additional help topics:{{range .Commands}}{{if .IsAdditionalHelpTopicCommand}}
 Use "{{.CommandPath}} [command] -help" for more information about a command.{{end}}
 `
 
+const (
+	osGroupID      = "os"
+	generalGroupID = "general"
+)
+
 // NewRootCommand constructs the full `kia` Cobra command tree using all
-// registered OS targets. All flags on the main CLI use single-dash long names
-// (-xxx, syzkaller/Go flag style).
+// registered OS targets under `kia <os> <action>`. All flags on the main CLI
+// use single-dash long names (-xxx, syzkaller/Go flag style).
 func NewRootCommand(rt *platform.Runtime) *cobra.Command {
 	registerTemplateOnce.Do(func() {
 		cobra.AddTemplateFunc("singleDashFlags", formatSingleDashFlags)
@@ -95,46 +100,30 @@ func NewRootCommand(rt *platform.Runtime) *cobra.Command {
 	pf.BoolVar(&rt.Verbose, "verbose", rt.Verbose, "enable verbose path and command diagnostics")
 	pf.Bool("help", false, "print help for this command")
 
-	actions := &platform.ActionCommands{
-		Build:          newActionCommand("build", "Build a kernel for a target OS"),
-		QEMU:           newActionCommand("qemu", "Boot a target OS VM under QEMU"),
-		Exec:           newActionCommand("exec", "Run a C, ELF, or syzkaller reproducer inside a running VM"),
-		Symbolize:      newActionCommand("symbolize", "Clean and symbolize a kernel console or crash log"),
-		Prog2C:         newActionCommand("prog2c", "Convert a .syz or .prog file to a standalone C reproducer"),
-		Extract:        newActionCommand("extract", "Extract minimal .syz programs and crash summaries from logs"),
-		ExtractImage:   newActionCommand("extract-image", "Extract embedded filesystem or partition disk images from reproducers"),
-		CreateImage:    newActionCommand("create-image", "Build a VM rootfs disk image and SSH key"),
-		Crush:          newActionCommand("crush", "Validate a syz-crush config, ensure tools, and run syz-crush"),
-		Install:        newActionCommand("install", "Install a built kernel into a VM disk image or overlay"),
-		InternalRunner: newHiddenActionCommand("_runner", "Internal syz-execprog runner bridge for VM targets"),
+	platforms := platform.All()
+	doctorCmd := newDoctorCommand(rt)
+	versionCmd := newVersionCommand(rt)
+
+	if len(platforms) > 0 {
+		root.AddGroup(
+			&cobra.Group{ID: osGroupID, Title: "Target OS Commands:"},
+			&cobra.Group{ID: generalGroupID, Title: "General Commands:"},
+		)
+		root.SetHelpCommandGroupID(generalGroupID)
+		doctorCmd.GroupID = generalGroupID
+		versionCmd.GroupID = generalGroupID
 	}
 
-	for _, t := range platform.All() {
-		t.RegisterCommands(rt, actions)
+	for _, t := range platforms {
+		osCmd := newOSCommand(t)
+		osCmd.GroupID = osGroupID
+		t.RegisterCommands(rt, osCmd)
+		osCmd.AddCommand(newOSDoctorCommand(rt, t))
+		root.AddCommand(osCmd)
 	}
 
-	// Only expose action verbs that have at least one registered OS subcommand.
-	orderedActions := []*cobra.Command{
-		actions.Build,
-		actions.QEMU,
-		actions.Exec,
-		actions.Symbolize,
-		actions.Prog2C,
-		actions.Extract,
-		actions.ExtractImage,
-		actions.CreateImage,
-		actions.Crush,
-		actions.Install,
-		actions.InternalRunner,
-	}
-	for _, a := range orderedActions {
-		if a.HasSubCommands() {
-			root.AddCommand(a)
-		}
-	}
-
-	root.AddCommand(newDoctorCommand(rt))
-	root.AddCommand(newVersionCommand(rt))
+	root.AddCommand(doctorCmd)
+	root.AddCommand(versionCmd)
 
 	// Configure every command in the tree with long-only -help and usage error wrapping.
 	configureTree(root)
@@ -142,24 +131,41 @@ func NewRootCommand(rt *platform.Runtime) *cobra.Command {
 	return root
 }
 
-func newActionCommand(use, short string) *cobra.Command {
+func osDisplayName(name string) string {
+	switch name {
+	case "asterinas":
+		return "Asterinas"
+	case "blueos":
+		return "BlueOS"
+	case "freebsd":
+		return "FreeBSD"
+	case "fuchsia":
+		return "Fuchsia"
+	case "linux":
+		return "Linux"
+	case "netbsd":
+		return "NetBSD"
+	case "openbsd":
+		return "OpenBSD"
+	case "ruxos":
+		return "RuxOS"
+	default:
+		return name
+	}
+}
+
+func newOSCommand(t platform.Platform) *cobra.Command {
 	return &cobra.Command{
-		Use:   use,
-		Short: short,
+		Use:   t.Name(),
+		Short: fmt.Sprintf("%s kernel build, VM, and reproducer workflows", osDisplayName(t.Name())),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
-				return proc.UsageError("unknown target OS %q for %q (available: %s)",
+				return proc.UsageError("unknown action %q for %q (available: %s)",
 					args[0], cmd.CommandPath(), strings.Join(subcommandNames(cmd), ", "))
 			}
 			return cmd.Help()
 		},
 	}
-}
-
-func newHiddenActionCommand(use, short string) *cobra.Command {
-	cmd := newActionCommand(use, short)
-	cmd.Hidden = true
-	return cmd
 }
 
 func subcommandNames(cmd *cobra.Command) []string {
@@ -369,15 +375,81 @@ func Execute(ctx context.Context, args []string, stdout, stderr io.Writer) error
 		Stderr: stderr,
 	}
 	root := NewRootCommand(rt)
-	root.SetArgs(NormalizeArgs(root, args))
+	normalized := NormalizeArgs(root, args)
+	root.SetArgs(normalized)
 	err := root.ExecuteContext(ctx)
 	if err == nil {
 		return nil
+	}
+	if hintErr := legacyOrderHintError(root, normalized, err); hintErr != nil {
+		return hintErr
 	}
 	if isCobraUsageError(err) {
 		return proc.UsageError("%s", formatSingleDashError(err))
 	}
 	return err
+}
+
+// legacyOrderHintError detects accidental legacy `kia <action> <os>` invocations
+// and returns a concise usage error suggesting `kia <os> <action>`.
+func legacyOrderHintError(root *cobra.Command, normalized []string, err error) error {
+	if !isCobraUsageError(err) {
+		return nil
+	}
+	var first, second string
+	for i := 0; i < len(normalized); i++ {
+		arg := normalized[i]
+		if arg == "--" {
+			break
+		}
+		if first == "" {
+			if strings.HasPrefix(arg, "--") {
+				name, _, hasEq := strings.Cut(arg[2:], "=")
+				if lookupCommandFlag(root, name) == nil {
+					return nil
+				}
+				if !hasEq && flagConsumesNextArg(root, name) {
+					i++
+				}
+				continue
+			}
+			if strings.HasPrefix(arg, "-") {
+				return nil
+			}
+			first = arg
+			continue
+		}
+		if !strings.HasPrefix(arg, "-") {
+			second = arg
+			break
+		}
+	}
+	if first == "" || first == "help" || findDirectSubcommand(root, first) != nil {
+		return nil
+	}
+	if !isKnownOSAction(root, first) {
+		return nil
+	}
+	if second != "" {
+		if osCmd := findDirectSubcommand(root, second); osCmd != nil && osCmd.GroupID == osGroupID {
+			if findDirectSubcommand(osCmd, first) != nil {
+				return proc.UsageError(`unknown command %q for "kia"; kia uses "kia <os> <action>" — did you mean "kia %s %s"?`, first, second, first)
+			}
+		}
+	}
+	return proc.UsageError(`unknown command %q for "kia"; kia uses "kia <os> <action>" (for example: "kia <os> %s")`, first, first)
+}
+
+func isKnownOSAction(root *cobra.Command, action string) bool {
+	for _, c := range root.Commands() {
+		if c.GroupID != osGroupID {
+			continue
+		}
+		if findDirectSubcommand(c, action) != nil {
+			return true
+		}
+	}
+	return false
 }
 
 func isCobraUsageError(err error) bool {

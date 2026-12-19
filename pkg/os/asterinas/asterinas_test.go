@@ -224,7 +224,7 @@ syz_mount_image(0x20000000, 0, 0, 0, 0, %d, 0x20001000);
 
 	var out, errBuf bytes.Buffer
 	err = cli.Execute(context.Background(), []string{
-		"-workspace", ws, "extract-image", "asterinas",
+		"-workspace", ws, "asterinas", "extract-image",
 		"-pad-512", "-output", outImg, inC,
 	}, &out, &errBuf)
 	require.NoError(t, err, "stderr: %s", errBuf.String())
@@ -253,14 +253,14 @@ func TestAsterinasDryRuns(t *testing.T) {
 		args     []string
 		contains string
 	}{
-		{"build", []string{"--workspace", ws, "--dry-run", "build", "asterinas"}, "cargo-osdk"},
-		{"install", []string{"-workspace", ws, "-dry-run", "install", "asterinas"}, "/esp/NvVars"},
-		{"qemu", []string{"-workspace", ws, "-dry-run", "qemu", "asterinas", "-vsock-cid", "7"}, "vhost-vsock-pci,guest-cid=7"},
-		{"exec-c", []string{"-workspace", ws, "-dry-run", "exec", "asterinas", filepath.Join(ws, ".workdir", "repro", "repro.c")}, "-static"},
-		{"exec-syz-via-c", []string{"-workspace", ws, "-dry-run", "exec", "asterinas", "-via-c", filepath.Join(ws, ".workdir", "repro", "repro.syz")}, "syz-prog2c"},
-		{"symbolize", []string{"-workspace", ws, "-dry-run", "symbolize", "asterinas"}, "syz-symbolize"},
-		{"create-image", []string{"-workspace", ws, "-dry-run", "create-image", "asterinas"}, "scratch-exfat.img"},
-		{"crush", []string{"-workspace", ws, "-dry-run", "crush", "asterinas", "-config", crushCfg, filepath.Join(ws, ".workdir", "repro", "repro.syz")}, "syz-crush"},
+		{"build", []string{"--workspace", ws, "--dry-run", "asterinas", "build"}, "cargo-osdk"},
+		{"install", []string{"-workspace", ws, "-dry-run", "asterinas", "install"}, "/esp/NvVars"},
+		{"qemu", []string{"-workspace", ws, "-dry-run", "asterinas", "qemu", "-vsock-cid", "7"}, "vhost-vsock-pci,guest-cid=7"},
+		{"exec-c", []string{"-workspace", ws, "-dry-run", "asterinas", "exec", filepath.Join(ws, ".workdir", "repro", "repro.c")}, "-static"},
+		{"exec-syz-via-c", []string{"-workspace", ws, "-dry-run", "asterinas", "exec", "-via-c", filepath.Join(ws, ".workdir", "repro", "repro.syz")}, "syz-prog2c"},
+		{"symbolize", []string{"-workspace", ws, "-dry-run", "asterinas", "symbolize"}, "syz-symbolize"},
+		{"create-image", []string{"-workspace", ws, "-dry-run", "asterinas", "create-image"}, "scratch-exfat.img"},
+		{"crush", []string{"-workspace", ws, "-dry-run", "asterinas", "crush", "-config", crushCfg, filepath.Join(ws, ".workdir", "repro", "repro.syz")}, "syz-crush"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

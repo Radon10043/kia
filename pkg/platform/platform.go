@@ -80,22 +80,6 @@ func (rt *Runtime) EnsureReady() error {
 	return nil
 }
 
-// ActionCommands holds top-level verb commands onto which each OS attaches its
-// own subcommand with OS-specific long flags.
-type ActionCommands struct {
-	Build          *cobra.Command
-	QEMU           *cobra.Command
-	Exec           *cobra.Command
-	Symbolize      *cobra.Command
-	Prog2C         *cobra.Command
-	Extract        *cobra.Command
-	ExtractImage   *cobra.Command
-	CreateImage    *cobra.Command
-	Crush          *cobra.Command
-	Install        *cobra.Command
-	InternalRunner *cobra.Command
-}
-
 // Platform defines the metadata and command registration entry point implemented
 // by every OS package under pkg/os/<os>.
 type Platform interface {
@@ -103,7 +87,7 @@ type Platform interface {
 	DefaultPorts() Ports
 	DefaultPaths(ws workspace.Workspace) Paths
 	DoctorChecks(ws workspace.Workspace) []DoctorCheck
-	RegisterCommands(rt *Runtime, actions *ActionCommands)
+	RegisterCommands(rt *Runtime, osCmd *cobra.Command)
 }
 
 // SyzTargetBuilder is an internal capability interface used by pkg/syz to

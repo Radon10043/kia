@@ -13,7 +13,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// SymbolizeOpts holds all flags for `kia symbolize linux`.
+// SymbolizeOpts holds all flags for `kia linux symbolize`.
 type SymbolizeOpts struct {
 	platform.CommonSymbolizeOpts
 	DecodeStacktrace bool
@@ -22,7 +22,7 @@ type SymbolizeOpts struct {
 func (t *Platform) newSymbolizeCommand(rt *platform.Runtime) *cobra.Command {
 	o := &SymbolizeOpts{}
 	cmd := &cobra.Command{
-		Use:   "linux [flags]",
+		Use:   "symbolize [flags]",
 		Short: "Clean and symbolize a Linux kernel serial console or crash log",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -98,7 +98,7 @@ func (t *Platform) runSymbolize(cmd *cobra.Command, rt *platform.Runtime, o *Sym
 	}
 	vmlinuxPath := filepath.Join(objAbs, "vmlinux")
 	if st, err := os.Stat(vmlinuxPath); err != nil || st.IsDir() {
-		return proc.UsageError("%q not found (hint: build kernel with 'kia build linux' or pass -objdir)", vmlinuxPath)
+		return proc.UsageError("%q not found (hint: build kernel with 'kia linux build' or pass -objdir)", vmlinuxPath)
 	}
 
 	rawLog, err := os.ReadFile(logPath)

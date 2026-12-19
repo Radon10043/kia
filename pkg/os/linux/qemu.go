@@ -18,7 +18,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// QEMUOpts holds all flags for `kia qemu linux`.
+// QEMUOpts holds all flags for `kia linux qemu`.
 type QEMUOpts struct {
 	platform.CommonQEMUOpts
 	Kernel     string
@@ -38,7 +38,7 @@ func (t *Platform) newQEMUCommand(rt *platform.Runtime) *cobra.Command {
 	ports := t.DefaultPorts()
 	o := &QEMUOpts{}
 	cmd := &cobra.Command{
-		Use:   "linux [flags] [-- EXTRA_QEMU_ARGS...]",
+		Use:   "qemu [flags] [-- EXTRA_QEMU_ARGS...]",
 		Short: "Boot a Linux kernel and rootfs disk image under QEMU",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -292,7 +292,7 @@ func (t *Platform) runQEMU(cmd *cobra.Command, rt *platform.Runtime, o *QEMUOpts
 		rootImg = paths.ImagePath
 	}
 	if st, err := os.Stat(rootImg); err != nil || st.IsDir() {
-		return proc.UsageError("disk image %q does not exist (hint: create one with 'kia create-image linux' or pass -image)", rootImg)
+		return proc.UsageError("disk image %q does not exist (hint: create one with 'kia linux create-image' or pass -image)", rootImg)
 	}
 	rootImgAbs, err := realPathAbs(rootImg)
 	if err != nil {
@@ -383,7 +383,7 @@ func (t *Platform) runQEMU(cmd *cobra.Command, rt *platform.Runtime, o *QEMUOpts
 func resolveKernelImage(kernelArg string, archInfo workspace.ArchInfo) (string, error) {
 	st, err := os.Stat(kernelArg)
 	if err != nil {
-		return "", proc.UsageError("kernel path %q does not exist (hint: build with 'kia build linux')", kernelArg)
+		return "", proc.UsageError("kernel path %q does not exist (hint: build with 'kia linux build')", kernelArg)
 	}
 	var candidate string
 	if st.IsDir() {
@@ -393,7 +393,7 @@ func resolveKernelImage(kernelArg string, archInfo workspace.ArchInfo) (string, 
 	}
 	cst, err := os.Stat(candidate)
 	if err != nil || cst.IsDir() {
-		return "", proc.UsageError("kernel image %q does not exist (hint: build with 'kia build linux')", candidate)
+		return "", proc.UsageError("kernel image %q does not exist (hint: build with 'kia linux build')", candidate)
 	}
 	return realPathAbs(candidate)
 }

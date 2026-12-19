@@ -19,7 +19,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// ExecOpts holds all flags for `kia exec fuchsia`.
+// ExecOpts holds all flags for `kia fuchsia exec`.
 type ExecOpts struct {
 	platform.CommonExecOpts
 
@@ -50,7 +50,7 @@ func (t *Platform) newExecCommand(rt *platform.Runtime) *cobra.Command {
 	ports := t.DefaultPorts()
 	o := &ExecOpts{}
 	cmd := &cobra.Command{
-		Use:   "fuchsia [flags] [FILE] [-- EXTRA_ARGS...]",
+		Use:   "exec [flags] [FILE] [-- EXTRA_ARGS...]",
 		Short: "Cross-compile and run a Zircon C/C++ or ELF reproducer, or run host syz-execprog against a Fuchsia VM",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -154,7 +154,7 @@ func (t *Platform) runExec(cmd *cobra.Command, rt *platform.Runtime, o *ExecOpts
 		keyPath = ResolveSSHKey(rt.Workspace, outDir)
 	}
 	if !isRegularFile(keyPath) {
-		return proc.UsageError("SSH key %q does not exist (hint: run 'kia create-image fuchsia' or pass -key)", keyPath)
+		return proc.UsageError("SSH key %q does not exist (hint: run 'kia fuchsia create-image' or pass -key)", keyPath)
 	}
 	keyAbs, err := realPathAbs(keyPath)
 	if err != nil {
