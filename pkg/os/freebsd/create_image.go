@@ -37,7 +37,7 @@ var (
 	freebsdBadNameRe = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 )
 
-// CreateImageOpts holds all flags for `kia create-image freebsd`.
+// CreateImageOpts holds all flags for `kia freebsd create-image`.
 type CreateImageOpts struct {
 	OutDir        string
 	ImageVersion  string
@@ -61,7 +61,7 @@ func (t *Platform) newCreateImageCommand(rt *platform.Runtime) *cobra.Command {
 	}
 
 	cmd := &cobra.Command{
-		Use:   "freebsd [flags]",
+		Use:   "create-image [flags]",
 		Short: "Create an unattended FreeBSD QCOW2 VM image and SSH key from an official release image",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

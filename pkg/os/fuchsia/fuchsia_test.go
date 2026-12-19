@@ -148,23 +148,22 @@ func TestPlatformMetadataAndZeroShorthands(t *testing.T) {
 	require.Equal(t, filepath.Join(wsRoot, ".workdir", "image", "fuchsia", "fuchsia.priv"), paths.SSHKey)
 
 	root := cli.NewRootCommand(&platform.Runtime{})
-	expectedVerbs := []string{"build", "create-image", "qemu", "exec", "symbolize", "prog2c", "extract", "crush"}
-	for _, verb := range expectedVerbs {
-		foundVerb := false
-		for _, c := range root.Commands() {
-			if c.Name() == verb {
-				foundVerb = true
-				foundFuchsia := false
-				for _, sub := range c.Commands() {
-					if sub.Name() == "fuchsia" {
-						foundFuchsia = true
-						break
-					}
-				}
-				require.True(t, foundFuchsia, "expected subcommand %q under %q", "fuchsia", verb)
-			}
+	var fuchsiaCmd *cobra.Command
+	for _, c := range root.Commands() {
+		if c.Name() == "fuchsia" {
+			fuchsiaCmd = c
+			break
 		}
-		require.True(t, foundVerb, "missing action command %q", verb)
+	}
+	require.NotNil(t, fuchsiaCmd, "missing top-level OS command %q", "fuchsia")
+
+	expectedActions := []string{"build", "create-image", "qemu", "exec", "symbolize", "prog2c", "extract", "crush", "doctor"}
+	gotActions := map[string]bool{}
+	for _, sub := range fuchsiaCmd.Commands() {
+		gotActions[sub.Name()] = true
+	}
+	for _, act := range expectedActions {
+		require.True(t, gotActions[act], "expected subcommand %q under %q", act, "fuchsia")
 	}
 
 	cli.VisitAllFlags(root, func(c *cobra.Command, f *pflag.Flag) {
@@ -416,52 +415,52 @@ func TestDryRunCLISubcommandsAndExtractAndDoctor(t *testing.T) {
 	}{
 		{
 			name: "build",
-			args: []string{"-workspace", ws, "-dry-run", "build", "fuchsia", "-jobs", "8"},
+			args: []string{"-workspace", ws, "-dry-run", "fuchsia", "build", "-jobs", "8"},
 			want: "core.x64",
 		},
 		{
 			name: "create-image",
-			args: []string{"-workspace", ws, "-dry-run", "create-image", "fuchsia", "-embed-syz-executor"},
+			args: []string{"-workspace", ws, "-dry-run", "fuchsia", "create-image", "-embed-syz-executor"},
 			want: "data/ssh/authorized_keys=",
 		},
 		{
 			name: "qemu",
-			args: []string{"-workspace", ws, "-dry-run", "qemu", "fuchsia", "-no-halt-on-panic"},
+			args: []string{"-workspace", ws, "-dry-run", "fuchsia", "qemu", "-no-halt-on-panic"},
 			want: "kernel.halt-on-panic=false",
 		},
 		{
 			name: "exec-c",
-			args: []string{"-workspace", ws, "-dry-run", "exec", "fuchsia", reproC},
+			args: []string{"-workspace", ws, "-dry-run", "fuchsia", "exec", reproC},
 			want: "--target=x86_64-unknown-fuchsia",
 		},
 		{
 			name: "exec-binary",
-			args: []string{"-workspace", ws, "-dry-run", "exec", "fuchsia", reproBin},
+			args: []string{"-workspace", ws, "-dry-run", "fuchsia", "exec", reproBin},
 			want: "/tmp/repro.out",
 		},
 		{
 			name: "exec-syz",
-			args: []string{"-workspace", ws, "-dry-run", "exec", "fuchsia", reproSyz},
+			args: []string{"-workspace", ws, "-dry-run", "fuchsia", "exec", reproSyz},
 			want: "-os=fuchsia",
 		},
 		{
 			name: "symbolize-syz",
-			args: []string{"-workspace", ws, "-dry-run", "symbolize", "fuchsia", "-log", kernLog},
+			args: []string{"-workspace", ws, "-dry-run", "fuchsia", "symbolize", "-log", kernLog},
 			want: "-os=fuchsia",
 		},
 		{
 			name: "symbolize-native",
-			args: []string{"-workspace", ws, "-dry-run", "symbolize", "fuchsia", "-fuchsia-symbolizer", "-log", kernLog},
+			args: []string{"-workspace", ws, "-dry-run", "fuchsia", "symbolize", "-fuchsia-symbolizer", "-log", kernLog},
 			want: "--build-id-dir=",
 		},
 		{
 			name: "prog2c",
-			args: []string{"-workspace", ws, "-dry-run", "prog2c", "fuchsia", reproSyz},
+			args: []string{"-workspace", ws, "-dry-run", "fuchsia", "prog2c", reproSyz},
 			want: "-os=fuchsia",
 		},
 		{
 			name: "crush",
-			args: []string{"-workspace", ws, "-dry-run", "crush", "fuchsia", "-config", crushCfg, reproSyz},
+			args: []string{"-workspace", ws, "-dry-run", "fuchsia", "crush", "-config", crushCfg, reproSyz},
 			want: "syz-crush",
 		},
 	}
@@ -477,17 +476,22 @@ func TestDryRunCLISubcommandsAndExtractAndDoctor(t *testing.T) {
 
 	// Real extract test (non-dry-run).
 	var out, errBuf bytes.Buffer
-	err := cli.Execute(context.Background(), []string{"-workspace", ws, "extract", "fuchsia", "-with-header", kernLog}, &out, &errBuf)
+	err := cli.Execute(context.Background(), []string{"-workspace", ws, "fuchsia", "extract", "-with-header", kernLog}, &out, &errBuf)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "zx_vmo_create(")
 	require.Contains(t, errBuf.String(), "ZIRCON KERNEL PANIC")
 
-	// Doctor JSON check.
-	out.Reset()
-	errBuf.Reset()
-	err = cli.Execute(context.Background(), []string{"-workspace", ws, "doctor", "-json", "fuchsia"}, &out, &errBuf)
-	require.NoError(t, err)
-	var checks []platform.DoctorCheck
-	require.NoError(t, json.Unmarshal(out.Bytes(), &checks))
-	require.NotEmpty(t, checks)
+	// Doctor JSON check (both top-level and OS-scoped).
+	for _, doctorArgs := range [][]string{
+		{"-workspace", ws, "doctor", "-json", "fuchsia"},
+		{"-workspace", ws, "fuchsia", "doctor", "-json"},
+	} {
+		out.Reset()
+		errBuf.Reset()
+		err = cli.Execute(context.Background(), doctorArgs, &out, &errBuf)
+		require.NoError(t, err)
+		var checks []platform.DoctorCheck
+		require.NoError(t, json.Unmarshal(out.Bytes(), &checks))
+		require.NotEmpty(t, checks)
+	}
 }

@@ -13,7 +13,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// BuildOpts holds flags for `kia build linux`.
+// BuildOpts holds flags for `kia linux build`.
 type BuildOpts struct {
 	SourceDir    string
 	ObjDir       string
@@ -29,7 +29,7 @@ type BuildOpts struct {
 func (t *Platform) newBuildCommand(rt *platform.Runtime) *cobra.Command {
 	o := &BuildOpts{}
 	cmd := &cobra.Command{
-		Use:   "linux [flags] [-- EXTRA_MAKE_ARGS...]",
+		Use:   "build [flags] [-- EXTRA_MAKE_ARGS...]",
 		Short: "Build a Linux kernel (mainline or MAINTAINERS worktree)",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {

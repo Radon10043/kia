@@ -19,7 +19,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// ExecOpts holds all flags for `kia exec ruxos`.
+// ExecOpts holds all flags for `kia ruxos exec`.
 type ExecOpts struct {
 	File           string
 	Mode           string
@@ -88,7 +88,7 @@ type runnerBridgeConfig struct {
 func (t *Platform) newExecCommand(rt *platform.Runtime) *cobra.Command {
 	o := &ExecOpts{}
 	cmd := &cobra.Command{
-		Use:   "ruxos [flags] [file] [-- extra-args...]",
+		Use:   "exec [flags] [file] [-- extra-args...]",
 		Short: "Compile or convert and run a C, ELF, or .syz reproducer under RuxOS QEMU",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return t.runExec(cmd, rt, o, args)
@@ -148,7 +148,7 @@ func (t *Platform) newExecCommand(rt *platform.Runtime) *cobra.Command {
 func (t *Platform) newInternalRunnerCommand(rt *platform.Runtime) *cobra.Command {
 	var cfgPath string
 	cmd := &cobra.Command{
-		Use:    "ruxos -config-file <json> -- runner <ID> <HOST> <PORT>",
+		Use:    "_runner -config-file <json> -- runner <ID> <HOST> <PORT>",
 		Short:  "Internal SLiRP guestfwd runner bridge invoked by host syz-execprog",
 		Hidden: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -526,7 +526,7 @@ func (t *Platform) execSyz(cmd *cobra.Command, rt *platform.Runtime, o *ExecOpts
 
 	if rt.DryRun {
 		execprogBin := filepath.Join(syzDir, "bin", fmt.Sprintf("%s_%s", runtime.GOOS, runtime.GOARCH), "syz-execprog")
-		fmt.Fprintf(rt.Stdout, "[dry-run] %s (executor bridge -> kia _runner ruxos, guest=%s:%d)\n",
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s (executor bridge -> kia ruxos _runner, guest=%s:%d)\n",
 			proc.FormatCommand(execprogBin, execprogArgs), o.GuestIP, o.GuestPort)
 		return nil
 	}
@@ -585,7 +585,7 @@ func (t *Platform) execSyz(cmd *cobra.Command, rt *platform.Runtime, o *ExecOpts
 		return err
 	}
 	wrapperPath := filepath.Join(tmpDir, "ruxos-runner-bridge.sh")
-	wrapperBody := fmt.Sprintf("#!/usr/bin/env bash\nexec %s -workspace %s _runner ruxos -config-file %s -- \"$@\"\n",
+	wrapperBody := fmt.Sprintf("#!/usr/bin/env bash\nexec %s -workspace %s ruxos _runner -config-file %s -- \"$@\"\n",
 		shellQuoteArg(selfExe), shellQuoteArg(rt.Workspace.Root), shellQuoteArg(cfgFile))
 	if err := os.WriteFile(wrapperPath, []byte(wrapperBody), 0o755); err != nil {
 		return err
@@ -604,7 +604,7 @@ func (t *Platform) execSyz(cmd *cobra.Command, rt *platform.Runtime, o *ExecOpts
 
 func (t *Platform) runInternalRunner(ctx context.Context, rt *platform.Runtime, cfgPath string, args []string) error {
 	if cfgPath == "" {
-		return proc.UsageError("-config-file is required for 'kia _runner ruxos'")
+		return proc.UsageError("-config-file is required for 'kia ruxos _runner'")
 	}
 	if len(args) < 4 || args[0] != "runner" {
 		return proc.UsageError("unexpected syz-executor invocation (expected: runner ID HOST PORT, got: %v)", args)

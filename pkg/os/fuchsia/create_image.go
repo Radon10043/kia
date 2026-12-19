@@ -13,7 +13,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// CreateImageOpts holds flags for `kia create-image fuchsia`.
+// CreateImageOpts holds flags for `kia fuchsia create-image`.
 type CreateImageOpts struct {
 	SourceDir        string
 	OutDir           string
@@ -29,7 +29,7 @@ type CreateImageOpts struct {
 func (t *Platform) newCreateImageCommand(rt *platform.Runtime) *cobra.Command {
 	o := &CreateImageOpts{}
 	cmd := &cobra.Command{
-		Use:   "fuchsia [flags]",
+		Use:   "create-image [flags]",
 		Short: "Stage SSH-enabled ZBI, expanded Fxfs/FVM disk image, SSH keys, and decompressed zircon.elf from a Fuchsia build",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -81,7 +81,7 @@ func (t *Platform) prepareArtifacts(ctx context.Context, rt *platform.Runtime, o
 		return proc.UsageError("Fuchsia build output directory could not be resolved; pass -sourcedir or -outdir")
 	}
 	if !rt.DryRun && !isDir(outDir) {
-		return proc.UsageError("Fuchsia build output directory %q does not exist (hint: run 'kia build fuchsia' first)", outDir)
+		return proc.UsageError("Fuchsia build output directory %q does not exist (hint: run 'kia fuchsia build' first)", outDir)
 	}
 	if abs, err := realPathAbs(outDir); err == nil {
 		outDir = abs
@@ -116,7 +116,7 @@ func (t *Platform) prepareArtifacts(ctx context.Context, rt *platform.Runtime, o
 
 	if !rt.DryRun {
 		if !isRegularFile(kernelELF) {
-			return proc.UsageError("Zircon kernel ELF not found under %q (hint: run 'kia build fuchsia')", outDir)
+			return proc.UsageError("Zircon kernel ELF not found under %q (hint: run 'kia fuchsia build')", outDir)
 		}
 		if !isRegularFile(bootKernel) {
 			return proc.UsageError("Fuchsia QEMU boot kernel shim not found under %q", outDir)

@@ -15,7 +15,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// QEMUOpts holds all flags for `kia qemu openbsd`.
+// QEMUOpts holds all flags for `kia openbsd qemu`.
 type QEMUOpts struct {
 	Image       string
 	SSHPort     int
@@ -40,7 +40,7 @@ func (t *Platform) newQEMUCommand(rt *platform.Runtime) *cobra.Command {
 	ports := t.DefaultPorts()
 	o := &QEMUOpts{}
 	cmd := &cobra.Command{
-		Use:   "openbsd [flags]",
+		Use:   "qemu [flags]",
 		Short: "Boot an OpenBSD QCOW2 VM image under QEMU",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -73,7 +73,7 @@ func (t *Platform) newQEMUCommand(rt *platform.Runtime) *cobra.Command {
 	return cmd
 }
 
-// BuildQEMUArgs constructs the QEMU argv slice for `kia qemu openbsd`.
+// BuildQEMUArgs constructs the QEMU argv slice for `kia openbsd qemu`.
 func BuildQEMUArgs(o *QEMUOpts, imgAbs string, enableKVM bool) []string {
 	args := []string{
 		"-m", o.Mem,

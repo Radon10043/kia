@@ -14,7 +14,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// QEMUOpts holds all flags for `kia qemu netbsd`.
+// QEMUOpts holds all flags for `kia netbsd qemu`.
 type QEMUOpts struct {
 	platform.CommonQEMUOpts
 	Netdev     string
@@ -28,7 +28,7 @@ func (t *Platform) newQEMUCommand(rt *platform.Runtime) *cobra.Command {
 	ports := t.DefaultPorts()
 	o := &QEMUOpts{}
 	cmd := &cobra.Command{
-		Use:   "netbsd [flags] [-- EXTRA_QEMU_ARGS...]",
+		Use:   "qemu [flags] [-- EXTRA_QEMU_ARGS...]",
 		Short: "Boot a NetBSD QCOW2 VM image under QEMU",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -150,7 +150,7 @@ func (t *Platform) runQEMU(ctx context.Context, rt *platform.Runtime, o *QEMUOpt
 		imgPath = paths.ImagePath
 	}
 	if !isRegularFile(imgPath) {
-		return proc.UsageError("NetBSD image %q does not exist (hint: create one with 'kia create-image netbsd -image-version 10.1' or pass -image)", imgPath)
+		return proc.UsageError("NetBSD image %q does not exist (hint: create one with 'kia netbsd create-image -image-version 10.1' or pass -image)", imgPath)
 	}
 	imgAbs, err := realPathAbs(imgPath)
 	if err != nil {

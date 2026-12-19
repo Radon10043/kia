@@ -15,7 +15,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// QEMUOpts holds all flags for `kia qemu blueos`.
+// QEMUOpts holds all flags for `kia blueos qemu`.
 type QEMUOpts struct {
 	Kernel      string
 	Image       string
@@ -43,7 +43,7 @@ type QEMUOpts struct {
 func (t *Platform) newQEMUCommand(rt *platform.Runtime) *cobra.Command {
 	o := &QEMUOpts{}
 	cmd := &cobra.Command{
-		Use:   "blueos [flags]",
+		Use:   "qemu [flags]",
 		Short: "Cold-boot a compiled BlueOS kernel ELF under QEMU",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -277,7 +277,7 @@ func resolveBlueOSKernelELF(kernelArg string) (string, error) {
 		if isRegularFile(cand) {
 			return cand, nil
 		}
-		return "", proc.UsageError("BlueOS kernel ELF not found at %q (build with 'kia build blueos' or pass -kernel <elf>)", cand)
+		return "", proc.UsageError("BlueOS kernel ELF not found at %q (build with 'kia blueos build' or pass -kernel <elf>)", cand)
 	}
 	return "", proc.UsageError("BlueOS kernel path not found: %q", kernelArg)
 }
@@ -291,7 +291,7 @@ func resolveBlueOSDiskImage(imageArg string) (string, error) {
 		if isRegularFile(cand) {
 			return realPathAbs(cand)
 		}
-		return "", proc.UsageError("blueos.img not found in %q (create it with 'kia create-image blueos')", imageArg)
+		return "", proc.UsageError("blueos.img not found in %q (create it with 'kia blueos create-image')", imageArg)
 	}
 	return "", proc.UsageError("BlueOS disk image not found: %q", imageArg)
 }

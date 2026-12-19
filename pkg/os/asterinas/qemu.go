@@ -34,7 +34,7 @@ const (
 		"host_uso=off,indirect_desc=off,mrg_rxbuf=off,queue_reset=off"
 )
 
-// QEMUOpts holds all flags for `kia qemu asterinas`.
+// QEMUOpts holds all flags for `kia asterinas qemu`.
 type QEMUOpts struct {
 	Image          string
 	SSHPort        int
@@ -64,7 +64,7 @@ func (t *Platform) newQEMUCommand(rt *platform.Runtime) *cobra.Command {
 	ports := t.DefaultPorts()
 	o := &QEMUOpts{}
 	cmd := &cobra.Command{
-		Use:   "asterinas [flags]",
+		Use:   "qemu [flags]",
 		Short: "Boot an Asterinas NixOS UEFI disk image under QEMU",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

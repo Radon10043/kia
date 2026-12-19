@@ -148,7 +148,7 @@ func (t *Platform) DoctorChecks(ws workspace.Workspace) []platform.DoctorCheck {
 	addBin("gcc", "gcc", false, "install gcc for host-compiled C reproducers")
 	addBin("ccache", "ccache", false, "install ccache to speed up incremental kernel builds")
 	addBin("ssh-keygen", "ssh-keygen", false, "install openssh-client for create-image key generation")
-	addBin("debootstrap", "debootstrap", false, "install debootstrap for kia create-image linux")
+	addBin("debootstrap", "debootstrap", false, "install debootstrap for kia linux create-image")
 
 	checkFile := func(name, p, hint string) {
 		if _, err := os.Stat(p); err == nil {
@@ -170,41 +170,27 @@ func (t *Platform) DoctorChecks(ws workspace.Workspace) []platform.DoctorCheck {
 	}
 
 	checkFile("config", paths.ConfigFile, "check config/linux/linux.config in repository")
-	checkFile("kernel-image", filepath.Join(paths.KernelDir, hostArch.KernelRelPath), "build kernel with: kia build linux")
-	checkFile("vmlinux", filepath.Join(paths.KernelDir, "vmlinux"), "build kernel with: kia build linux")
-	checkFile("rootfs-image", paths.ImagePath, "create Debian image with: kia create-image linux")
-	checkFile("ssh-key", paths.SSHKey, "create Debian image and key with: kia create-image linux")
+	checkFile("kernel-image", filepath.Join(paths.KernelDir, hostArch.KernelRelPath), "build kernel with: kia linux build")
+	checkFile("vmlinux", filepath.Join(paths.KernelDir, "vmlinux"), "build kernel with: kia linux build")
+	checkFile("rootfs-image", paths.ImagePath, "create Debian image with: kia linux create-image")
+	checkFile("ssh-key", paths.SSHKey, "create Debian image and key with: kia linux create-image")
 	checkFile("syzkaller", filepath.Join(paths.SyzkallerDir, "Makefile"), "clone syzkaller into "+paths.SyzkallerDir+" or pass -syzkaller")
 
 	return checks
 }
 
-// RegisterCommands attaches all Linux subcommands to the shared action verbs.
-func (t *Platform) RegisterCommands(rt *platform.Runtime, actions *platform.ActionCommands) {
-	if actions.Build != nil {
-		actions.Build.AddCommand(t.newBuildCommand(rt))
-	}
-	if actions.QEMU != nil {
-		actions.QEMU.AddCommand(t.newQEMUCommand(rt))
-	}
-	if actions.Exec != nil {
-		actions.Exec.AddCommand(t.newExecCommand(rt))
-	}
-	if actions.Symbolize != nil {
-		actions.Symbolize.AddCommand(t.newSymbolizeCommand(rt))
-	}
-	if actions.Prog2C != nil {
-		actions.Prog2C.AddCommand(t.newProg2CCommand(rt))
-	}
-	if actions.Extract != nil {
-		actions.Extract.AddCommand(t.newExtractCommand(rt))
-	}
-	if actions.CreateImage != nil {
-		actions.CreateImage.AddCommand(t.newCreateImageCommand(rt))
-	}
-	if actions.Crush != nil {
-		actions.Crush.AddCommand(t.newCrushCommand(rt))
-	}
+// RegisterCommands attaches all Linux action subcommands under the `linux` command.
+func (t *Platform) RegisterCommands(rt *platform.Runtime, osCmd *cobra.Command) {
+	osCmd.AddCommand(
+		t.newBuildCommand(rt),
+		t.newQEMUCommand(rt),
+		t.newExecCommand(rt),
+		t.newSymbolizeCommand(rt),
+		t.newProg2CCommand(rt),
+		t.newExtractCommand(rt),
+		t.newCreateImageCommand(rt),
+		t.newCrushCommand(rt),
+	)
 }
 
 // splitPositionalAndExtra splits Cobra args around `--`, verifying at most

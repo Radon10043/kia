@@ -60,22 +60,57 @@ func writeFakeSyzDir(t *testing.T, dir string, withBinaries bool) {
 func TestRegisteredActionsAndZeroShorthands(t *testing.T) {
 	root := cli.NewRootCommand(&platform.Runtime{})
 
-	expected := []string{"build", "qemu", "exec", "symbolize", "prog2c", "extract", "create-image", "crush", "doctor", "version"}
-	got := map[string]bool{}
+	topGot := map[string]*cobra.Command{}
 	for _, c := range root.Commands() {
-		got[c.Name()] = true
+		topGot[c.Name()] = c
 	}
-	for _, name := range expected {
-		require.True(t, got[name], "missing expected top-level command %q", name)
+	for _, name := range []string{"linux", "doctor", "version"} {
+		require.Contains(t, topGot, name, "missing expected top-level command %q", name)
 	}
-	for _, forbidden := range []string{"install", "build-syz", "syz-cfg", "verify", "clean-repro"} {
-		require.False(t, got[forbidden], "unexpected command %q present in phase 1", forbidden)
+	for _, forbidden := range []string{"build", "install", "build-syz", "syz-cfg", "verify", "clean-repro"} {
+		require.NotContains(t, topGot, forbidden, "unexpected top-level command %q", forbidden)
 	}
+
+	linuxSubs := map[string]bool{}
+	for _, sub := range topGot["linux"].Commands() {
+		linuxSubs[sub.Name()] = true
+	}
+	for _, act := range []string{"build", "qemu", "exec", "symbolize", "prog2c", "extract", "create-image", "crush", "doctor"} {
+		require.True(t, linuxSubs[act], "missing expected subcommand %q under linux", act)
+	}
+	require.False(t, linuxSubs["install"], "unexpected subcommand %q under linux", "install")
 
 	// Enforce pure long-only flags across every command in the tree.
 	cli.VisitAllFlags(root, func(c *cobra.Command, f *pflag.Flag) {
 		require.Empty(t, f.Shorthand, "command %q flag -%s must not have a shorthand", c.CommandPath(), f.Name)
 	})
+}
+
+func TestLinuxLegacyOrderHintAndUnknownAction(t *testing.T) {
+	ws := setupFakeWorkspace(t)
+	var out, errOut bytes.Buffer
+
+	err := cli.Execute(context.Background(), []string{"-workspace", ws, "-dry-run", "build", "linux", "-jobs", "8"}, &out, &errOut)
+	require.Error(t, err)
+	require.Equal(t, proc.ExitUsage, proc.ExitCode(err))
+	require.Contains(t, err.Error(), `did you mean "kia linux build"?`)
+
+	err = cli.Execute(context.Background(), []string{"-workspace", ws, "build"}, &out, &errOut)
+	require.Error(t, err)
+	require.Equal(t, proc.ExitUsage, proc.ExitCode(err))
+	require.Contains(t, err.Error(), `kia <os> build`)
+
+	err = cli.Execute(context.Background(), []string{"-workspace", ws, "linux", "nonexistent-action"}, &out, &errOut)
+	require.Error(t, err)
+	require.Equal(t, proc.ExitUsage, proc.ExitCode(err))
+	require.Contains(t, err.Error(), `unknown action "nonexistent-action" for "kia linux"`)
+
+	out.Reset()
+	err = cli.Execute(context.Background(), []string{"-workspace", ws, "linux", "doctor", "-json"}, &out, &errOut)
+	require.NoError(t, err)
+	var checks []platform.DoctorCheck
+	require.NoError(t, json.Unmarshal(out.Bytes(), &checks))
+	require.NotEmpty(t, checks)
 }
 
 func TestDefaultPathsWorkdir(t *testing.T) {
@@ -205,7 +240,7 @@ func TestBuildLinuxDryRunConfigBehaviorAndCrossCompile(t *testing.T) {
 	var out, errOut bytes.Buffer
 	err := cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"build", "linux", "-jobs", "8",
+		"linux", "build", "-jobs", "8",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "[dry-run] cp "+filepath.Join(ws, "config", "linux", "linux.config"))
@@ -216,7 +251,7 @@ func TestBuildLinuxDryRunConfigBehaviorAndCrossCompile(t *testing.T) {
 	out.Reset()
 	err = cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"build", "linux", "-arch", "arm64", "-clean", "--", "V=1",
+		"linux", "build", "-arch", "arm64", "-clean", "--", "V=1",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.NotContains(t, out.String(), "[dry-run] cp ")
@@ -239,7 +274,7 @@ func TestExecLinuxDryRunModesAndHeaderPriority(t *testing.T) {
 	var out, errOut bytes.Buffer
 	err := cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"exec", "linux", cFile,
+		"linux", "exec", cFile,
 		"-host-compile", "-cc", "clang", "-cflags", `-O3 -DMSG="hi there"`, "-dynamic", "--", "arg1",
 	}, &out, &errOut)
 	require.NoError(t, err)
@@ -258,7 +293,7 @@ func TestExecLinuxDryRunModesAndHeaderPriority(t *testing.T) {
 	out.Reset()
 	err = cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"exec", "linux", syzFile, "-procs", "2", "-disable", "vhci",
+		"linux", "exec", syzFile, "-procs", "2", "-disable", "vhci",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "make -C "+syzDir+" TARGETOS=linux TARGETARCH=amd64 generate execprog executor -j8")
@@ -293,7 +328,7 @@ func TestSymbolizeAndProg2CDryRun(t *testing.T) {
 	var out, errOut bytes.Buffer
 	err := cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"symbolize", "linux", "-output", "-",
+		"linux", "symbolize", "-output", "-",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "syz-symbolize -os=linux -arch=amd64")
@@ -303,7 +338,7 @@ func TestSymbolizeAndProg2CDryRun(t *testing.T) {
 	out.Reset()
 	err = cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"symbolize", "linux", "-decode-stacktrace",
+		"linux", "symbolize", "-decode-stacktrace",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "decode_stacktrace.sh")
@@ -316,7 +351,7 @@ func TestSymbolizeAndProg2CDryRun(t *testing.T) {
 	out.Reset()
 	err = cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"prog2c", "linux", syzFile, "-no-close-fds", "-build",
+		"linux", "prog2c", syzFile, "-no-close-fds", "-build",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "syz-prog2c -os=linux -arch=amd64")
@@ -341,7 +376,7 @@ close(r0)
 	var out, errOut bytes.Buffer
 	err := cli.Execute(context.Background(), []string{
 		"-workspace", ws,
-		"extract", "linux", logPath, "-quiet",
+		"linux", "extract", logPath, "-quiet",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "openat(")
@@ -365,7 +400,7 @@ func TestCreateImageLinuxDryRunAndArgs(t *testing.T) {
 	var out, errOut bytes.Buffer
 	err := cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"create-image", "linux", "-distribution", "trixie", "-feature", "full", "-seek", "4096",
+		"linux", "create-image", "-distribution", "trixie", "-feature", "full", "-seek", "4096",
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "debootstrap")
@@ -377,7 +412,7 @@ func TestCreateImageLinuxDryRunAndArgs(t *testing.T) {
 	// Invalid --output prefix rejected with ExitUsage
 	err = cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"create-image", "linux", "-output", "../bad",
+		"linux", "create-image", "-output", "../bad",
 	}, &out, &errOut)
 	require.Error(t, err)
 	require.Equal(t, proc.ExitUsage, proc.ExitCode(err))
@@ -394,7 +429,7 @@ func TestCrushLinuxValidationAndDryRun(t *testing.T) {
 	var out, errOut bytes.Buffer
 	err := cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"crush", "linux", reproFile,
+		"linux", "crush", reproFile,
 	}, &out, &errOut)
 	require.Error(t, err)
 	require.Equal(t, proc.ExitUsage, proc.ExitCode(err))
@@ -431,7 +466,7 @@ func TestCrushLinuxValidationAndDryRun(t *testing.T) {
 	out.Reset()
 	err = cli.Execute(context.Background(), []string{
 		"-workspace", ws, "-dry-run",
-		"crush", "linux", "-config", cfgPath, "-infinite=false", "-restart-time", "5m", reproFile,
+		"linux", "crush", "-config", cfgPath, "-infinite=false", "-restart-time", "5m", reproFile,
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "make -C "+syzDir+" generate crush -j8")

@@ -22,7 +22,7 @@ import (
 
 var kcovKasanLineRe = regexp.MustCompile(`KCOV=([01])\s+KASAN=([01])`)
 
-// InstallOpts holds all flags for `kia install asterinas`.
+// InstallOpts holds all flags for `kia asterinas install`.
 type InstallOpts struct {
 	Image  string
 	Output string
@@ -40,7 +40,7 @@ type buildRecordMeta struct {
 func (t *Platform) newInstallCommand(rt *platform.Runtime) *cobra.Command {
 	o := &InstallOpts{}
 	cmd := &cobra.Command{
-		Use:   "asterinas [flags]",
+		Use:   "install [flags]",
 		Short: "Install a built Asterinas bzImage into a NixOS raw disk image or sparse copy",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -76,7 +76,7 @@ func VerifyBzImageHeader(path string) error {
 }
 
 // VerifyImagesManifest checks bzImage and optional vmlinux SHA-256 digests against
-// an images.sha256 manifest file produced by `kia build asterinas`.
+// an images.sha256 manifest file produced by `kia asterinas build`.
 func VerifyImagesManifest(manifestPath, bzPath, bzSHA, vmPath, vmSHA string) error {
 	raw, err := os.ReadFile(manifestPath)
 	if err != nil {
@@ -112,7 +112,7 @@ func VerifyImagesManifest(manifestPath, bzPath, bzSHA, vmPath, vmSHA string) err
 
 func resolveKernelArtifacts(kernelArg string) (bzPath, kernelDir, vmlinuxPath, manifestPath, buildRecordPath string, err error) {
 	if _, statErr := os.Stat(kernelArg); statErr != nil {
-		return "", "", "", "", "", proc.UsageError("kernel path %q does not exist; run 'kia build asterinas' first", kernelArg)
+		return "", "", "", "", "", proc.UsageError("kernel path %q does not exist; run 'kia asterinas build' first", kernelArg)
 	}
 	kernelAbs, err := realPathAbs(kernelArg)
 	if err != nil {
@@ -122,7 +122,7 @@ func resolveKernelArtifacts(kernelArg string) (bzPath, kernelDir, vmlinuxPath, m
 		kernelDir = kernelAbs
 		bzPath = filepath.Join(kernelDir, "bzImage")
 		if !isRegularFile(bzPath) {
-			return "", "", "", "", "", proc.UsageError("%q does not exist; run 'kia build asterinas' first", bzPath)
+			return "", "", "", "", "", proc.UsageError("%q does not exist; run 'kia asterinas build' first", bzPath)
 		}
 	} else {
 		bzPath = kernelAbs

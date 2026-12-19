@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// SymbolizeOpts holds all flags for `kia symbolize freebsd`.
+// SymbolizeOpts holds all flags for `kia freebsd symbolize`.
 type SymbolizeOpts struct {
 	platform.CommonSymbolizeOpts
 }
@@ -19,7 +19,7 @@ type SymbolizeOpts struct {
 func (t *Platform) newSymbolizeCommand(rt *platform.Runtime) *cobra.Command {
 	o := &SymbolizeOpts{}
 	cmd := &cobra.Command{
-		Use:   "freebsd [flags]",
+		Use:   "symbolize [flags]",
 		Short: "Clean and symbolize a FreeBSD kernel console or crash log against kernel.full",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

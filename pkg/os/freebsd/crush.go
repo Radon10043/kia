@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// CrushOpts holds the flags for `kia crush freebsd`.
+// CrushOpts holds the flags for `kia freebsd crush`.
 type CrushOpts struct {
 	platform.CommonCrushOpts
 }
@@ -19,7 +19,7 @@ type CrushOpts struct {
 func (t *Platform) newCrushCommand(rt *platform.Runtime) *cobra.Command {
 	o := &CrushOpts{}
 	cmd := &cobra.Command{
-		Use:   "freebsd [flags] [REPRO] [-- EXTRA_CRUSH_ARGS...]",
+		Use:   "crush [flags] [REPRO] [-- EXTRA_CRUSH_ARGS...]",
 		Short: "Validate a user-edited FreeBSD syz-crush config, ensure tools, and run syz-crush",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {

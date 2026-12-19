@@ -18,7 +18,7 @@ var (
 	fuchsiaIgnoreRe = regexp.MustCompile(`panic::`)
 )
 
-// ExtractOpts holds all flags for `kia extract fuchsia`.
+// ExtractOpts holds all flags for `kia fuchsia extract`.
 type ExtractOpts struct {
 	File       string
 	Output     string
@@ -36,7 +36,7 @@ type ExtractOpts struct {
 func (t *Platform) newExtractCommand(rt *platform.Runtime) *cobra.Command {
 	o := &ExtractOpts{}
 	cmd := &cobra.Command{
-		Use:   "fuchsia [flags] [INPUT]",
+		Use:   "extract [flags] [INPUT]",
 		Short: "Extract minimal .syz programs and crash summaries from Fuchsia logs",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {

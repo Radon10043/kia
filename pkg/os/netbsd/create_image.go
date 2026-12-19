@@ -39,7 +39,7 @@ var (
 	netbsdBadNameRe = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 )
 
-// CreateImageOpts holds all flags for `kia create-image netbsd`.
+// CreateImageOpts holds all flags for `kia netbsd create-image`.
 type CreateImageOpts struct {
 	OutDir       string
 	ImageVersion string
@@ -67,7 +67,7 @@ func (t *Platform) newCreateImageCommand(rt *platform.Runtime) *cobra.Command {
 	}
 
 	cmd := &cobra.Command{
-		Use:   "netbsd [flags]",
+		Use:   "create-image [flags]",
 		Short: "Create an unattended NetBSD QCOW2 VM image and SSH key from an official ISO",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

@@ -23,7 +23,7 @@ var (
 	uvmFaultFrameRe      = regexp.MustCompile(`\n\nuvm_fault\([^)]*\) at uvm_fault\+0x`)
 )
 
-// SymbolizeOpts holds all flags for `kia symbolize openbsd`.
+// SymbolizeOpts holds all flags for `kia openbsd symbolize`.
 type SymbolizeOpts struct {
 	LogFile      string
 	OutDir       string
@@ -38,7 +38,7 @@ type SymbolizeOpts struct {
 func (t *Platform) newSymbolizeCommand(rt *platform.Runtime) *cobra.Command {
 	o := &SymbolizeOpts{}
 	cmd := &cobra.Command{
-		Use:   "openbsd [flags] [logfile]",
+		Use:   "symbolize [flags] [logfile]",
 		Short: "Clean DDB line wraps and symbolize an OpenBSD console or crash log",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

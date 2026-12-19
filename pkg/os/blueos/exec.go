@@ -18,7 +18,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// ExecOpts holds all flags for `kia exec blueos`.
+// ExecOpts holds all flags for `kia blueos exec`.
 type ExecOpts struct {
 	File          string
 	Mode          string
@@ -68,7 +68,7 @@ type runnerBridgeConfig struct {
 func (t *Platform) newExecCommand(rt *platform.Runtime) *cobra.Command {
 	o := &ExecOpts{}
 	cmd := &cobra.Command{
-		Use:   "blueos [flags] [file] [-- extra-args...]",
+		Use:   "exec [flags] [file] [-- extra-args...]",
 		Short: "Execute a .syz/.prog reproducer, standalone BlueOS ELF, or KASAN selftest in QEMU",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return t.runExec(cmd, rt, o, args)
@@ -115,7 +115,7 @@ func (t *Platform) newExecCommand(rt *platform.Runtime) *cobra.Command {
 func (t *Platform) newInternalRunnerCommand(rt *platform.Runtime) *cobra.Command {
 	var cfgPath string
 	cmd := &cobra.Command{
-		Use:    "blueos -config-file <json> -- runner <ID> <HOST> <PORT>",
+		Use:    "_runner -config-file <json> -- runner <ID> <HOST> <PORT>",
 		Short:  "Internal dual-NIC SLiRP guestfwd runner bridge invoked by host syz-execprog",
 		Hidden: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -181,7 +181,7 @@ func (t *Platform) runExec(cmd *cobra.Command, rt *platform.Runtime, o *ExecOpts
 	case repro.ModeSyz:
 		return t.execSyz(cmd, rt, o, filePath, archInfo, paths, extraArgs)
 	case repro.ModeC:
-		return proc.UsageError("BlueOS runs as a single-address-space RTOS without a dynamic ELF loader or fork(); build a standalone GN app target with 'kia build blueos -target ...' and boot it via 'kia exec blueos -mode binary <elf>', or execute a .syz program via 'kia exec blueos -mode syz <file>'")
+		return proc.UsageError("BlueOS runs as a single-address-space RTOS without a dynamic ELF loader or fork(); build a standalone GN app target with 'kia blueos build -target ...' and boot it via 'kia blueos exec -mode binary <elf>', or execute a .syz program via 'kia blueos exec -mode syz <file>'")
 	default:
 		return proc.UsageError("unsupported mode %q", mode)
 	}
@@ -344,7 +344,7 @@ func (t *Platform) execSyz(cmd *cobra.Command, rt *platform.Runtime, o *ExecOpts
 
 	if rt.DryRun {
 		execprogBin := filepath.Join(syzDir, "bin", "blueos_"+archInfo.Syz, "syz-execprog")
-		fmt.Fprintf(rt.Stdout, "[dry-run] %s (executor bridge -> kia _runner blueos, kernel=%s, guest=%s:%d)\n",
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s (executor bridge -> kia blueos _runner, kernel=%s, guest=%s:%d)\n",
 			proc.FormatCommand(execprogBin, execprogArgs), kernelELF, o.GuestIP, o.GuestPort)
 		return nil
 	}
@@ -395,7 +395,7 @@ func (t *Platform) execSyz(cmd *cobra.Command, rt *platform.Runtime, o *ExecOpts
 		return err
 	}
 	wrapperPath := filepath.Join(tmpDir, "blueos-runner-bridge.sh")
-	wrapperBody := fmt.Sprintf("#!/usr/bin/env bash\nexec %s -workspace %s _runner blueos -config-file %s -- \"$@\"\n",
+	wrapperBody := fmt.Sprintf("#!/usr/bin/env bash\nexec %s -workspace %s blueos _runner -config-file %s -- \"$@\"\n",
 		shellQuoteArg(selfExe), shellQuoteArg(rt.Workspace.Root), shellQuoteArg(cfgFile))
 	if err := os.WriteFile(wrapperPath, []byte(wrapperBody), 0o755); err != nil {
 		return err
@@ -414,7 +414,7 @@ func (t *Platform) execSyz(cmd *cobra.Command, rt *platform.Runtime, o *ExecOpts
 
 func (t *Platform) runInternalRunner(ctx context.Context, rt *platform.Runtime, cfgPath string, args []string) error {
 	if cfgPath == "" {
-		return proc.UsageError("-config-file is required for 'kia _runner blueos'")
+		return proc.UsageError("-config-file is required for 'kia blueos _runner'")
 	}
 	if len(args) < 4 || args[0] != "runner" {
 		return proc.UsageError("unexpected syz-executor invocation (expected: runner ID HOST PORT, got: %v)", args)

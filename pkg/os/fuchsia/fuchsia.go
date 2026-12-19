@@ -591,7 +591,7 @@ func (t *Platform) DoctorChecks(ws workspace.Workspace) []platform.DoctorCheck {
 		})
 	}
 
-	addTool("ssh-keygen", "ssh-keygen", false, "install openssh-client for SSH key generation in kia create-image fuchsia")
+	addTool("ssh-keygen", "ssh-keygen", false, "install openssh-client for SSH key generation in kia fuchsia create-image")
 	addTool("clang", "clang", false, "needed for cross-compiling standalone Zircon C/C++ reproducers (or use Fuchsia prebuilt clang)")
 	addTool("llvm-objcopy", "llvm-objcopy", false, "used to decompress ZSTD DWARF sections in zircon.elf for syz-symbolize")
 
@@ -622,42 +622,28 @@ func (t *Platform) DoctorChecks(ws workspace.Workspace) []platform.DoctorCheck {
 
 	checkPath("config", paths.ConfigFile, false, "check config/fuchsia/fuchsia.toml in repository")
 	checkPath("source", filepath.Join(paths.KernelDir, "scripts", "fx"), false, "checkout Fuchsia into "+paths.KernelDir+" or pass -sourcedir")
-	checkPath("zircon-elf", ResolveKernelELF(outDir, "x64", true), false, "build Fuchsia with: kia build fuchsia")
-	checkPath("boot-kernel", ResolveBootKernel(outDir, "x64", true), false, "build and stage artifacts with: kia build fuchsia / kia create-image fuchsia")
-	checkPath("zbi", ResolveBootZBI(ws, outDir, "x64"), false, "inject SSH key into ZBI with: kia create-image fuchsia")
-	checkPath("disk-image", paths.ImagePath, false, "stage fxfs.blk/fvm.blk with: kia create-image fuchsia")
-	checkPath("ssh-key", paths.SSHKey, false, "generate SSH keypair with: kia create-image fuchsia")
+	checkPath("zircon-elf", ResolveKernelELF(outDir, "x64", true), false, "build Fuchsia with: kia fuchsia build")
+	checkPath("boot-kernel", ResolveBootKernel(outDir, "x64", true), false, "build and stage artifacts with: kia fuchsia build / kia fuchsia create-image")
+	checkPath("zbi", ResolveBootZBI(ws, outDir, "x64"), false, "inject SSH key into ZBI with: kia fuchsia create-image")
+	checkPath("disk-image", paths.ImagePath, false, "stage fxfs.blk/fvm.blk with: kia fuchsia create-image")
+	checkPath("ssh-key", paths.SSHKey, false, "generate SSH keypair with: kia fuchsia create-image")
 	checkPath("syzkaller", filepath.Join(paths.SyzkallerDir, "Makefile"), false, "clone syzkaller into "+paths.SyzkallerDir+" or pass -syzkaller")
 
 	return checks
 }
 
-// RegisterCommands attaches all Fuchsia subcommands to the shared action verbs.
-func (t *Platform) RegisterCommands(rt *platform.Runtime, actions *platform.ActionCommands) {
-	if actions.Build != nil {
-		actions.Build.AddCommand(t.newBuildCommand(rt))
-	}
-	if actions.CreateImage != nil {
-		actions.CreateImage.AddCommand(t.newCreateImageCommand(rt))
-	}
-	if actions.QEMU != nil {
-		actions.QEMU.AddCommand(t.newQEMUCommand(rt))
-	}
-	if actions.Exec != nil {
-		actions.Exec.AddCommand(t.newExecCommand(rt))
-	}
-	if actions.Symbolize != nil {
-		actions.Symbolize.AddCommand(t.newSymbolizeCommand(rt))
-	}
-	if actions.Prog2C != nil {
-		actions.Prog2C.AddCommand(t.newProg2CCommand(rt))
-	}
-	if actions.Extract != nil {
-		actions.Extract.AddCommand(t.newExtractCommand(rt))
-	}
-	if actions.Crush != nil {
-		actions.Crush.AddCommand(t.newCrushCommand(rt))
-	}
+// RegisterCommands attaches all Fuchsia action subcommands under the `fuchsia` command.
+func (t *Platform) RegisterCommands(rt *platform.Runtime, osCmd *cobra.Command) {
+	osCmd.AddCommand(
+		t.newBuildCommand(rt),
+		t.newCreateImageCommand(rt),
+		t.newQEMUCommand(rt),
+		t.newExecCommand(rt),
+		t.newSymbolizeCommand(rt),
+		t.newProg2CCommand(rt),
+		t.newExtractCommand(rt),
+		t.newCrushCommand(rt),
+	)
 }
 
 func splitPositionalAndExtra(cmd *cobra.Command, args []string, maxPositional int) (positional, extra []string, err error) {

@@ -32,7 +32,7 @@ type CrushConfig struct {
 	} `json:"vm"`
 }
 
-// CrushOpts configures a `kia crush` invocation.
+// CrushOpts configures a `kia <os> crush` invocation.
 type CrushOpts struct {
 	ConfigPath  string
 	ReproFile   string
@@ -85,7 +85,7 @@ func ValidateCrushConfig(cfg *CrushConfig, cfgPath string) error {
 		}
 	}
 	if len(unreplaced) > 0 {
-		return proc.UsageError("config %q still contains unreplaced placeholder(s): %s; please edit the file before running kia crush",
+		return proc.UsageError("config %q still contains unreplaced placeholder(s): %s; please edit the file before running kia <os> crush",
 			cfgPath, strings.Join(unreplaced, ", "))
 	}
 

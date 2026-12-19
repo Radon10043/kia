@@ -18,7 +18,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// InstallOpts holds all flags for `kia install netbsd`.
+// InstallOpts holds all flags for `kia netbsd install`.
 type InstallOpts struct {
 	Image      string
 	Output     string
@@ -48,7 +48,7 @@ func (t *Platform) newInstallCommand(rt *platform.Runtime) *cobra.Command {
 	}
 
 	cmd := &cobra.Command{
-		Use:   "netbsd [flags]",
+		Use:   "install [flags]",
 		Short: "Install a built NetBSD /netbsd kernel into a QCOW2 VM image or overlay",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -179,7 +179,7 @@ func (t *Platform) runInstall(ctx context.Context, rt *platform.Runtime, o *Inst
 	}
 	kernelBin := ResolveNetBSDBinary(kernDir, o.Arch)
 	if !isRegularFile(kernelBin) {
-		return proc.UsageError("built NetBSD kernel %q does not exist; run 'kia build netbsd' first", kernelBin)
+		return proc.UsageError("built NetBSD kernel %q does not exist; run 'kia netbsd build' first", kernelBin)
 	}
 	kernelAbs, err := realPathAbs(kernelBin)
 	if err != nil {

@@ -142,16 +142,16 @@ func TestOpenBSDDryRuns(t *testing.T) {
 		args     []string
 		contains string
 	}{
-		{"build", []string{"-workspace", ws, "-dry-run", "build", "openbsd"}, "compile kernconf=SYZKALLER"},
-		{"install", []string{"-workspace", ws, "-dry-run", "install", "openbsd"}, "/bsd.new"},
-		{"qemu", []string{"-workspace", ws, "-dry-run", "qemu", "openbsd"}, "virtio-net-pci"},
-		{"exec-c", []string{"-workspace", ws, "-dry-run", "exec", "openbsd", filepath.Join(ws, ".workdir", "repro", "repro.c")}, "-lutil"},
-		{"exec-syz", []string{"-workspace", ws, "-dry-run", "exec", "openbsd", filepath.Join(ws, ".workdir", "repro", "repro.syz")}, "-os=openbsd"},
-		{"symbolize", []string{"-workspace", ws, "-dry-run", "symbolize", "openbsd"}, "-os=openbsd"},
-		{"prog2c", []string{"-workspace", ws, "-dry-run", "prog2c", "openbsd"}, "syz-prog2c"},
-		{"extract", []string{"-workspace", ws, "-dry-run", "extract", "openbsd"}, "extract openbsd"},
-		{"create-image", []string{"-workspace", ws, "-dry-run", "create-image", "openbsd", "-image-version", "8.0"}, "install80.iso"},
-		{"crush", []string{"-workspace", ws, "-dry-run", "crush", "openbsd", "-config", crushCfg, filepath.Join(ws, ".workdir", "repro", "repro.syz")}, "syz-crush"},
+		{"build", []string{"-workspace", ws, "-dry-run", "openbsd", "build"}, "compile kernconf=SYZKALLER"},
+		{"install", []string{"-workspace", ws, "-dry-run", "openbsd", "install"}, "/bsd.new"},
+		{"qemu", []string{"-workspace", ws, "-dry-run", "openbsd", "qemu"}, "virtio-net-pci"},
+		{"exec-c", []string{"-workspace", ws, "-dry-run", "openbsd", "exec", filepath.Join(ws, ".workdir", "repro", "repro.c")}, "-lutil"},
+		{"exec-syz", []string{"-workspace", ws, "-dry-run", "openbsd", "exec", filepath.Join(ws, ".workdir", "repro", "repro.syz")}, "-os=openbsd"},
+		{"symbolize", []string{"-workspace", ws, "-dry-run", "openbsd", "symbolize"}, "-os=openbsd"},
+		{"prog2c", []string{"-workspace", ws, "-dry-run", "openbsd", "prog2c"}, "syz-prog2c"},
+		{"extract", []string{"-workspace", ws, "-dry-run", "openbsd", "extract"}, "openbsd extract"},
+		{"create-image", []string{"-workspace", ws, "-dry-run", "openbsd", "create-image", "-image-version", "8.0"}, "install80.iso"},
+		{"crush", []string{"-workspace", ws, "-dry-run", "openbsd", "crush", "-config", crushCfg, filepath.Join(ws, ".workdir", "repro", "repro.syz")}, "syz-crush"},
 	}
 
 	for _, tc := range cases {

@@ -18,7 +18,7 @@ var (
 	netbsdIgnoreCrashRe = regexp.MustCompile(`event_init: unable to initialize|ddb\.onpanic:`)
 )
 
-// ExtractOpts holds all flags for `kia extract netbsd`.
+// ExtractOpts holds all flags for `kia netbsd extract`.
 type ExtractOpts struct {
 	File       string
 	Output     string
@@ -36,7 +36,7 @@ type ExtractOpts struct {
 func (t *Platform) newExtractCommand(rt *platform.Runtime) *cobra.Command {
 	o := &ExtractOpts{}
 	cmd := &cobra.Command{
-		Use:   "netbsd [flags] [INPUT]",
+		Use:   "extract [flags] [INPUT]",
 		Short: "Extract minimal .syz programs and crash summaries from NetBSD logs",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {

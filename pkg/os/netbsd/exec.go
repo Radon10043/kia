@@ -24,7 +24,7 @@ var (
 	netbsdVHCIRe = regexp.MustCompile(`syz_usb_|"vhci":true|vhci`)
 )
 
-// ExecOpts holds all flags for `kia exec netbsd`.
+// ExecOpts holds all flags for `kia netbsd exec`.
 type ExecOpts struct {
 	platform.CommonExecOpts
 
@@ -55,7 +55,7 @@ func (t *Platform) newExecCommand(rt *platform.Runtime) *cobra.Command {
 	ports := t.DefaultPorts()
 	o := &ExecOpts{}
 	cmd := &cobra.Command{
-		Use:   "netbsd [flags] [FILE] [-- EXTRA_ARGS...]",
+		Use:   "exec [flags] [FILE] [-- EXTRA_ARGS...]",
 		Short: "Run a C source file, ELF binary, or .syz/.prog program inside a NetBSD VM",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {

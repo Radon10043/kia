@@ -28,7 +28,7 @@ var (
 	asterProfileLtoRe = regexp.MustCompile(`^profile\.[^.]+\.lto$`)
 )
 
-// BuildOpts holds all flags for `kia build asterinas`.
+// BuildOpts holds all flags for `kia asterinas build`.
 type BuildOpts struct {
 	SourceDir      string
 	Config         string
@@ -62,7 +62,7 @@ type ParsedBuildConfig struct {
 func (t *Platform) newBuildCommand(rt *platform.Runtime) *cobra.Command {
 	o := &BuildOpts{}
 	cmd := &cobra.Command{
-		Use:   "asterinas [flags]",
+		Use:   "build [flags]",
 		Short: "Build Asterinas bzImage and unstripped vmlinux from an Asterinas TOML config",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

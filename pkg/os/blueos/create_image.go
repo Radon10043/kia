@@ -12,7 +12,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// CreateImageOpts holds all flags for `kia create-image blueos`.
+// CreateImageOpts holds all flags for `kia blueos create-image`.
 type CreateImageOpts struct {
 	OutDir     string
 	Arch       string
@@ -23,7 +23,7 @@ type CreateImageOpts struct {
 func (t *Platform) newCreateImageCommand(rt *platform.Runtime) *cobra.Command {
 	o := &CreateImageOpts{}
 	cmd := &cobra.Command{
-		Use:   "blueos [flags]",
+		Use:   "create-image [flags]",
 		Short: "Create a 4 KiB-cluster FAT16 VirtIO block image (blueos.img) for BlueOS QEMU",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -63,7 +63,7 @@ func (t *Platform) runCreateImage(ctx context.Context, rt *platform.Runtime, o *
 	imgPath := filepath.Join(outAbs, "blueos.img")
 
 	if rt.DryRun {
-		fmt.Fprintf(rt.Stdout, "[dry-run] create-image blueos: image=%s size=%dMiB fat=FAT16 (-S 512 -s 8) seed=%t\n",
+		fmt.Fprintf(rt.Stdout, "[dry-run] blueos create-image: image=%s size=%dMiB fat=FAT16 (-S 512 -s 8) seed=%t\n",
 			imgPath, o.DiskSizeMB, !o.NoSeed)
 		return nil
 	}

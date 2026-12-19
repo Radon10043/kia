@@ -82,7 +82,7 @@ func BindCommonSymbolizeFlags(fs *pflag.FlagSet, o *CommonSymbolizeOpts, def Com
 	fs.StringVar(&o.Syzkaller, "syzkaller", def.Syzkaller, "syzkaller checkout directory")
 }
 
-// CommonCrushOpts holds options shared across `kia crush <os>` subcommands.
+// CommonCrushOpts holds options shared across `kia <os> crush` subcommands.
 type CommonCrushOpts struct {
 	File        string
 	Config      string

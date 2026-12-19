@@ -125,23 +125,22 @@ func TestPlatformMetadataAndZeroShorthands(t *testing.T) {
 	require.Empty(t, paths.SSHKey)
 
 	root := cli.NewRootCommand(&platform.Runtime{})
-	expectedVerbs := []string{"build", "create-image", "qemu", "exec", "symbolize", "prog2c", "extract", "crush", "_runner"}
-	for _, verb := range expectedVerbs {
-		foundVerb := false
-		for _, c := range root.Commands() {
-			if c.Name() == verb {
-				foundVerb = true
-				foundBlueOS := false
-				for _, sub := range c.Commands() {
-					if sub.Name() == "blueos" {
-						foundBlueOS = true
-						break
-					}
-				}
-				require.True(t, foundBlueOS, "expected subcommand %q under %q", "blueos", verb)
-			}
+	var blueosCmd *cobra.Command
+	for _, c := range root.Commands() {
+		if c.Name() == "blueos" {
+			blueosCmd = c
+			break
 		}
-		require.True(t, foundVerb, "missing action command %q", verb)
+	}
+	require.NotNil(t, blueosCmd, "missing top-level OS command %q", "blueos")
+
+	expectedActions := []string{"build", "create-image", "qemu", "exec", "symbolize", "prog2c", "extract", "crush", "doctor", "_runner"}
+	gotActions := map[string]bool{}
+	for _, sub := range blueosCmd.Commands() {
+		gotActions[sub.Name()] = true
+	}
+	for _, act := range expectedActions {
+		require.True(t, gotActions[act], "expected subcommand %q under %q", act, "blueos")
 	}
 
 	cli.VisitAllFlags(root, func(c *cobra.Command, f *pflag.Flag) {
@@ -347,7 +346,7 @@ func TestDryRunSubcommandsAndErrors(t *testing.T) {
 	}
 
 	// build (upstream shell target)
-	out, _, err := runCLI("-dry-run", "build", "blueos")
+	out, _, err := runCLI("-dry-run", "blueos", "build")
 	require.NoError(t, err)
 	require.Contains(t, out, "board=qemu_riscv64")
 	require.Contains(t, out, "syscall_mode=dsc")
@@ -355,65 +354,65 @@ func TestDryRunSubcommandsAndErrors(t *testing.T) {
 	require.Contains(t, out, "gnrt sync --all")
 
 	// build (SyzOxide syz_runner target)
-	out, _, err = runCLI("-dry-run", "build", "blueos", "-app", "syz_runner", "-no-gnrt-sync")
+	out, _, err = runCLI("-dry-run", "blueos", "build", "-app", "syz_runner", "-no-gnrt-sync")
 	require.NoError(t, err)
 	require.Contains(t, out, "cross-compile libblueos_executor.a")
 	require.NotContains(t, out, "gnrt sync --all")
 
 	// create-image
-	out, _, err = runCLI("-dry-run", "create-image", "blueos", "-disk-size-mb", "64")
+	out, _, err = runCLI("-dry-run", "blueos", "create-image", "-disk-size-mb", "64")
 	require.NoError(t, err)
 	require.Contains(t, out, "FAT16")
 	require.Contains(t, out, "blueos.img")
 
 	// create-image rejects out-of-range size
-	_, _, err = runCLI("-dry-run", "create-image", "blueos", "-disk-size-mb", "8")
+	_, _, err = runCLI("-dry-run", "blueos", "create-image", "-disk-size-mb", "8")
 	require.Error(t, err)
 	require.Equal(t, proc.ExitUsage, proc.ExitCode(err))
 
 	// qemu
-	out, _, err = runCLI("-dry-run", "qemu", "blueos", "-append", "kasan_selftest")
+	out, _, err = runCLI("-dry-run", "blueos", "qemu", "-append", "kasan_selftest")
 	require.NoError(t, err)
 	require.Contains(t, out, "qemu-system-riscv64")
 	require.Contains(t, out, "kasan_selftest")
 
 	// exec -mode syz
-	out, _, err = runCLI("-dry-run", "exec", "blueos", syzProg)
+	out, _, err = runCLI("-dry-run", "blueos", "exec", syzProg)
 	require.NoError(t, err)
 	require.Contains(t, out, "syz-execprog")
 	require.Contains(t, out, "-os=blueos")
-	require.Contains(t, out, "_runner blueos")
+	require.Contains(t, out, "blueos _runner")
 
 	// exec -mode binary
-	out, _, err = runCLI("-dry-run", "exec", "blueos", "-mode", "binary", filepath.Join(kdir, "kernel.all"))
+	out, _, err = runCLI("-dry-run", "blueos", "exec", "-mode", "binary", filepath.Join(kdir, "kernel.all"))
 	require.NoError(t, err)
 	require.Contains(t, out, "qemu-system-riscv64")
 
 	// exec -kasan-selftest
-	out, _, err = runCLI("-dry-run", "exec", "blueos", "-kasan-selftest")
+	out, _, err = runCLI("-dry-run", "blueos", "exec", "-kasan-selftest")
 	require.NoError(t, err)
 	require.Contains(t, out, "-append kasan_selftest")
 
 	// exec -mode c rejected with clear usage error
-	_, _, err = runCLI("-dry-run", "exec", "blueos", "-mode", "c", cFile)
+	_, _, err = runCLI("-dry-run", "blueos", "exec", "-mode", "c", cFile)
 	require.Error(t, err)
 	require.Equal(t, proc.ExitUsage, proc.ExitCode(err))
 	require.Contains(t, err.Error(), "single-address-space")
 
 	// prog2c
-	out, _, err = runCLI("-dry-run", "prog2c", "blueos", syzProg)
+	out, _, err = runCLI("-dry-run", "blueos", "prog2c", syzProg)
 	require.NoError(t, err)
 	require.Contains(t, out, "-os=blueos")
 	require.Contains(t, out, "-arch=riscv64")
 
 	// symbolize
-	out, _, err = runCLI("-dry-run", "symbolize", "blueos", klog)
+	out, _, err = runCLI("-dry-run", "blueos", "symbolize", klog)
 	require.NoError(t, err)
 	require.Contains(t, out, "-os=blueos")
 	require.Contains(t, out, "-arch=riscv64")
 
 	// extract (live, no external tools needed)
-	out, errOut, err := runCLI("extract", "blueos", "-with-header", klog)
+	out, errOut, err := runCLI("blueos", "extract", "-with-header", klog)
 	require.NoError(t, err)
 	require.Contains(t, out, "open(&(0x85000000)='/tmp/a', 0x0, 0x0)")
 	require.Contains(t, errOut, "panicked at kernel/kernel/src/vfs/syscalls.rs:42:5:")
@@ -423,7 +422,7 @@ func TestDryRunSubcommandsAndErrors(t *testing.T) {
 	rawTpl, err := os.ReadFile(filepath.Join(ws, "config", "blueos", "repro.cfg"))
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(placeholderCfg, rawTpl, 0o644))
-	_, _, err = runCLI("-dry-run", "crush", "blueos", "-config", placeholderCfg, syzProg)
+	_, _, err = runCLI("-dry-run", "blueos", "crush", "-config", placeholderCfg, syzProg)
 	require.Error(t, err)
 	require.Equal(t, proc.ExitUsage, proc.ExitCode(err))
 	require.Contains(t, err.Error(), "unreplaced placeholder")
@@ -437,17 +436,19 @@ func TestDryRunSubcommandsAndErrors(t *testing.T) {
 		"__SYZKALLER__", syzDir,
 	).Replace(string(rawTpl))
 	require.NoError(t, os.WriteFile(resolvedCfg, []byte(edited), 0o644))
-	out, _, err = runCLI("-dry-run", "crush", "blueos", "-config", resolvedCfg, "-infinite=false", syzProg)
+	out, _, err = runCLI("-dry-run", "blueos", "crush", "-config", resolvedCfg, "-infinite=false", syzProg)
 	require.NoError(t, err)
 	require.Contains(t, out, "syz-crush")
 	require.Contains(t, out, "-infinite=false")
 
-	// doctor blueos -json
-	out, _, err = runCLI("doctor", "blueos", "-json")
-	require.NoError(t, err)
-	var checks []platform.DoctorCheck
-	require.NoError(t, json.Unmarshal([]byte(out), &checks))
-	require.NotEmpty(t, checks)
+	// doctor blueos -json and blueos doctor -json
+	for _, doctorArgs := range [][]string{{"doctor", "blueos", "-json"}, {"blueos", "doctor", "-json"}} {
+		out, _, err = runCLI(doctorArgs...)
+		require.NoError(t, err)
+		var checks []platform.DoctorCheck
+		require.NoError(t, json.Unmarshal([]byte(out), &checks))
+		require.NotEmpty(t, checks)
+	}
 
 	// BuildProg2CArgs merges header + CLI options cleanly.
 	procs := 2

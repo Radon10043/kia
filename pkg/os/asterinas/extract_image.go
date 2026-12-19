@@ -50,7 +50,7 @@ type EmbeddedImage struct {
 	Raw          []byte
 }
 
-// ExtractImageOpts holds all flags for `kia extract-image asterinas`.
+// ExtractImageOpts holds all flags for `kia asterinas extract-image`.
 type ExtractImageOpts struct {
 	Input  string
 	Output string
@@ -64,7 +64,7 @@ type ExtractImageOpts struct {
 func (t *Platform) newExtractImageCommand(rt *platform.Runtime) *cobra.Command {
 	o := &ExtractImageOpts{}
 	cmd := &cobra.Command{
-		Use:   "asterinas [flags] [INPUT]",
+		Use:   "extract-image [flags] [INPUT]",
 		Short: "Extract embedded syz_mount_image / syz_read_part_table disk images from C or .syz reproducers",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -510,7 +510,7 @@ func (t *Platform) runExtractImage(cmd *cobra.Command, rt *platform.Runtime, o *
 	}
 
 	if rt.DryRun {
-		fmt.Fprintf(rt.Stdout, "[dry-run] extract-image asterinas input=%s format=%s output=%s\n", inputPath, o.Format, o.Output)
+		fmt.Fprintf(rt.Stdout, "[dry-run] asterinas extract-image input=%s format=%s output=%s\n", inputPath, o.Format, o.Output)
 		return nil
 	}
 
@@ -606,16 +606,16 @@ func (t *Platform) runExtractImage(cmd *cobra.Command, rt *platform.Runtime, o *
 		}
 		switch img.FSType {
 		case "ext2":
-			fmt.Fprintf(rt.Stdout, "[extract-image] QEMU:  kia qemu asterinas -scratch-ext2 %s\n", dest)
+			fmt.Fprintf(rt.Stdout, "[extract-image] QEMU:  kia asterinas qemu -scratch-ext2 %s\n", dest)
 			fmt.Fprintf(rt.Stdout, "[extract-image] Guest: mkdir -p /tmp/mnt && mount -t ext2 /dev/vdb /tmp/mnt\n")
 		case "parttable":
-			fmt.Fprintf(rt.Stdout, "[extract-image] QEMU:  kia qemu asterinas -scratch-ext2 %s\n", dest)
+			fmt.Fprintf(rt.Stdout, "[extract-image] QEMU:  kia asterinas qemu -scratch-ext2 %s\n", dest)
 		default:
 			fsArg := img.FSType
 			if fsArg == "unknown" {
 				fsArg = "exfat"
 			}
-			fmt.Fprintf(rt.Stdout, "[extract-image] QEMU:  kia qemu asterinas -scratch-exfat %s\n", dest)
+			fmt.Fprintf(rt.Stdout, "[extract-image] QEMU:  kia asterinas qemu -scratch-exfat %s\n", dest)
 			fmt.Fprintf(rt.Stdout, "[extract-image] Guest: mkdir -p /tmp/mnt && mount -t %s /dev/nvme0n1 /tmp/mnt\n", fsArg)
 		}
 	}

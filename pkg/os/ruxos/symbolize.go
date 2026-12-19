@@ -43,7 +43,7 @@ var (
 	stripTitleOnceRe = regexp.MustCompile(`(?m)^TITLE:\s*.+\n*`)
 )
 
-// SymbolizeOpts holds all flags for `kia symbolize ruxos`.
+// SymbolizeOpts holds all flags for `kia ruxos symbolize`.
 type SymbolizeOpts struct {
 	LogFile      string
 	KernelDir    string
@@ -62,7 +62,7 @@ type dwarfFrame struct {
 func (t *Platform) newSymbolizeCommand(rt *platform.Runtime) *cobra.Command {
 	o := &SymbolizeOpts{}
 	cmd := &cobra.Command{
-		Use:   "ruxos [flags] [logfile]",
+		Use:   "symbolize [flags] [logfile]",
 		Short: "Clean, de-interleave SMP KASAN logs, demangle Rust symbols, and annotate DWARF frames",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

@@ -15,7 +15,7 @@ import (
 
 var residualNetBSDPathRe = regexp.MustCompile(`(^|[\s"'])/(?:[^\s"']+/)*((?:sys|common|external)/)`)
 
-// SymbolizeOpts holds all flags for `kia symbolize netbsd`.
+// SymbolizeOpts holds all flags for `kia netbsd symbolize`.
 type SymbolizeOpts struct {
 	platform.CommonSymbolizeOpts
 }
@@ -23,7 +23,7 @@ type SymbolizeOpts struct {
 func (t *Platform) newSymbolizeCommand(rt *platform.Runtime) *cobra.Command {
 	o := &SymbolizeOpts{}
 	cmd := &cobra.Command{
-		Use:   "netbsd [flags]",
+		Use:   "symbolize [flags]",
 		Short: "Clean and symbolize a NetBSD kernel console or crash log against netbsd.gdb",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

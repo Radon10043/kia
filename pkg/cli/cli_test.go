@@ -156,3 +156,29 @@ func TestMainCLIRootHasZeroShorthands(t *testing.T) {
 		require.Empty(t, f.Shorthand, "command %q flag -%s must not define a shorthand", c.CommandPath(), f.Name)
 	})
 }
+
+func TestLegacyOrderHintEdgeCases(t *testing.T) {
+	root := NewRootCommand(&platform.Runtime{})
+	root.AddGroup(&cobra.Group{ID: osGroupID, Title: "Target OS Commands:"})
+	osCmd := &cobra.Command{Use: "demo", GroupID: osGroupID}
+	osCmd.AddCommand(&cobra.Command{Use: "build", RunE: func(*cobra.Command, []string) error { return nil }})
+	root.AddCommand(osCmd)
+
+	unknownCmdErr := proc.UsageError(`unknown command "build" for "kia"`)
+	unknownFlagErr := proc.UsageError("unknown flag: --jobs")
+
+	hint := legacyOrderHintError(root, NormalizeArgs(root, []string{"-dry-run", "-workspace", "/ws", "build", "demo", "-jobs", "8"}), unknownFlagErr)
+	require.Error(t, hint)
+	require.Equal(t, proc.ExitUsage, proc.ExitCode(hint))
+	require.Contains(t, hint.Error(), `did you mean "kia demo build"?`)
+
+	hintNoOS := legacyOrderHintError(root, NormalizeArgs(root, []string{"build"}), unknownCmdErr)
+	require.Error(t, hintNoOS)
+	require.Contains(t, hintNoOS.Error(), `kia <os> build`)
+
+	// Unknown root flag preceding positional args must not be rewritten to a legacy hint.
+	require.Nil(t, legacyOrderHintError(root, NormalizeArgs(root, []string{"-bogus", "build", "demo"}), proc.UsageError("unknown flag: --bogus")))
+
+	// Truly unknown command produces no legacy hint.
+	require.Nil(t, legacyOrderHintError(root, NormalizeArgs(root, []string{"not-an-action", "demo"}), proc.UsageError(`unknown command "not-an-action" for "kia"`)))
+}

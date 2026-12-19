@@ -34,7 +34,7 @@ var defaultKasanOffsets = map[string]string{
 	"riscv64": "0xdfffffc8dfc00000",
 }
 
-// BuildOpts holds all flags for `kia build ruxos`.
+// BuildOpts holds all flags for `kia ruxos build`.
 type BuildOpts struct {
 	SourceDir     string
 	Config        string
@@ -74,7 +74,7 @@ type ParsedBuildConfig struct {
 func (t *Platform) newBuildCommand(rt *platform.Runtime) *cobra.Command {
 	o := &BuildOpts{}
 	cmd := &cobra.Command{
-		Use:   "ruxos [flags]",
+		Use:   "build [flags]",
 		Short: "Build RuxOS kernel.elf, kernel.bin, and vmlinux symlink from a RuxOS TOML config",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

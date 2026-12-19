@@ -51,13 +51,13 @@ func (t *Platform) BuildSyzTargetWithOpts(ctx context.Context, r *proc.Runner, o
 	toolDir, destDir := ResolveToolsAndDest(srcDir, o.ToolDir, o.DestDir, o.Arch, true)
 	if toolDir == "" {
 		return proc.UsageError(
-			"NetBSD cross C++ compiler not found under %q or sibling ../tools; build with 'kia build netbsd --tools --distribution' or pass --tooldir and --destdir",
+			"NetBSD cross C++ compiler not found under %q or sibling ../tools; build with 'kia netbsd build --tools --distribution' or pass --tooldir and --destdir",
 			filepath.Join(srcDir, "build", "tools"),
 		)
 	}
 	if destDir == "" {
 		return proc.UsageError(
-			"NetBSD sysroot (usr/include) not found under %q or sibling ../dest; build with 'kia build netbsd --distribution' or pass --destdir",
+			"NetBSD sysroot (usr/include) not found under %q or sibling ../dest; build with 'kia netbsd build --distribution' or pass --destdir",
 			filepath.Join(srcDir, "build", "dest"),
 		)
 	}

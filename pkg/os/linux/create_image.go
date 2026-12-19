@@ -19,7 +19,7 @@ const (
 	defaultFullExtraPkgs  = "make,sysbench,git,vim,tmux,usbutils,tcpdump"
 )
 
-// CreateImageOpts holds all flags for `kia create-image linux`.
+// CreateImageOpts holds all flags for `kia linux create-image`.
 type CreateImageOpts struct {
 	Arch         string
 	Distribution string
@@ -36,7 +36,7 @@ type CreateImageOpts struct {
 func (t *Platform) newCreateImageCommand(rt *platform.Runtime) *cobra.Command {
 	o := &CreateImageOpts{}
 	cmd := &cobra.Command{
-		Use:   "linux [flags]",
+		Use:   "create-image [flags]",
 		Short: "Create a Debian ext4 rootfs image and SSH key using debootstrap",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

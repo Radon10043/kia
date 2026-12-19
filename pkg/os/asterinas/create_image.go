@@ -29,7 +29,7 @@ const (
 
 var consoleEnumRe = regexp.MustCompile(`(console\s*=\s*lib\.mkOption\s*\{\s*type\s*=\s*lib\.types\.enum\s*\[\s*)`)
 
-// CreateImageOpts holds all flags for `kia create-image asterinas`.
+// CreateImageOpts holds all flags for `kia asterinas create-image`.
 type CreateImageOpts struct {
 	Kernel                  string
 	SourceDir               string
@@ -45,7 +45,7 @@ type CreateImageOpts struct {
 func (t *Platform) newCreateImageCommand(rt *platform.Runtime) *cobra.Command {
 	o := &CreateImageOpts{}
 	cmd := &cobra.Command{
-		Use:   "asterinas [flags]",
+		Use:   "create-image [flags]",
 		Short: "Create or update a bootable Asterinas NixOS disk image, SSH keypair, and scratch disks",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -134,7 +134,7 @@ func (t *Platform) runCreateImage(ctx context.Context, rt *platform.Runtime, o *
 	scratchExFAT := filepath.Join(outAbs, "scratch-exfat.img")
 
 	if rt.DryRun {
-		fmt.Fprintf(rt.Stdout, "[dry-run] create-image asterinas: kernel=%s source=%s out=%s size=%dMiB force=%t\n",
+		fmt.Fprintf(rt.Stdout, "[dry-run] asterinas create-image: kernel=%s source=%s out=%s size=%dMiB force=%t\n",
 			bzPath, srcDir, outAbs, o.DiskSizeMB, o.Force)
 		fmt.Fprintf(rt.Stdout, "[dry-run] outputs: %s, %s, %s, %s\n", imgPath, keyPath, scratchExt2, scratchExFAT)
 		return nil

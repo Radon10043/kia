@@ -15,7 +15,7 @@ var blueosCrashStartRe = regexp.MustCompile(
 	`BUG: KASAN:|panicked at |Oops:|Unexpected trap|Double free detected|======== error stack ========|Data Abort|Instruction Abort|Stack Pointer Alignment exception|SError interrupt|SYZFAIL:`,
 )
 
-// ExtractOpts holds all flags for `kia extract blueos`.
+// ExtractOpts holds all flags for `kia blueos extract`.
 type ExtractOpts struct {
 	File       string
 	Output     string
@@ -33,7 +33,7 @@ type ExtractOpts struct {
 func (t *Platform) newExtractCommand(rt *platform.Runtime) *cobra.Command {
 	o := &ExtractOpts{}
 	cmd := &cobra.Command{
-		Use:   "blueos [flags] [INPUT]",
+		Use:   "extract [flags] [INPUT]",
 		Short: "Extract minimal .syz programs and crash summaries from BlueOS logs",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {

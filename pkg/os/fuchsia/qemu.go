@@ -16,7 +16,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// QEMUOpts holds all flags for `kia qemu fuchsia`.
+// QEMUOpts holds all flags for `kia fuchsia qemu`.
 type QEMUOpts struct {
 	platform.CommonQEMUOpts
 	SourceDir     string
@@ -38,7 +38,7 @@ func (t *Platform) newQEMUCommand(rt *platform.Runtime) *cobra.Command {
 	ports := t.DefaultPorts()
 	o := &QEMUOpts{}
 	cmd := &cobra.Command{
-		Use:   "fuchsia [flags] [-- EXTRA_QEMU_ARGS...]",
+		Use:   "qemu [flags] [-- EXTRA_QEMU_ARGS...]",
 		Short: "Boot a Fuchsia (Zircon) kernel shim, SSH ZBI, and Fxfs/FVM disk image under QEMU",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -262,7 +262,7 @@ func (t *Platform) runQEMU(cmd *cobra.Command, rt *platform.Runtime, o *QEMUOpts
 		kernelImg = ResolveBootKernel(outDir, archInfo.Board, true)
 	}
 	if !isRegularFile(kernelImg) {
-		return proc.UsageError("Fuchsia boot kernel %q does not exist (hint: build with 'kia build fuchsia' or pass -kernel)", kernelImg)
+		return proc.UsageError("Fuchsia boot kernel %q does not exist (hint: build with 'kia fuchsia build' or pass -kernel)", kernelImg)
 	}
 	kernelAbs, err := realPathAbs(kernelImg)
 	if err != nil {
@@ -274,7 +274,7 @@ func (t *Platform) runQEMU(cmd *cobra.Command, rt *platform.Runtime, o *QEMUOpts
 		zbiPath = ResolveBootZBI(rt.Workspace, outDir, archInfo.Board)
 	}
 	if !isRegularFile(zbiPath) {
-		return proc.UsageError("Fuchsia ZBI image %q does not exist (hint: stage with 'kia create-image fuchsia' or pass -initrd)", zbiPath)
+		return proc.UsageError("Fuchsia ZBI image %q does not exist (hint: stage with 'kia fuchsia create-image' or pass -initrd)", zbiPath)
 	}
 	zbiAbs, err := realPathAbs(zbiPath)
 	if err != nil {
@@ -292,7 +292,7 @@ func (t *Platform) runQEMU(cmd *cobra.Command, rt *platform.Runtime, o *QEMUOpts
 	rootFmt := ""
 	if rootImg != "" {
 		if !isRegularFile(rootImg) {
-			return proc.UsageError("Fuchsia disk image %q does not exist (hint: stage with 'kia create-image fuchsia' or pass -image)", rootImg)
+			return proc.UsageError("Fuchsia disk image %q does not exist (hint: stage with 'kia fuchsia create-image' or pass -image)", rootImg)
 		}
 		rootImgAbs, err = realPathAbs(rootImg)
 		if err != nil {
