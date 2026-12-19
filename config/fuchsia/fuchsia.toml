@@ -1,4 +1,4 @@
-# Default Fuchsia (Zircon) build configuration for `kia build fuchsia`.
+# Default Fuchsia (Zircon) build configuration for `kia fuchsia build`.
 # Configures a clean upstream `core.<board>` build without fuzzing or sanitizer
 # instrumentation unless explicitly enabled below or via CLI overrides.
 #
