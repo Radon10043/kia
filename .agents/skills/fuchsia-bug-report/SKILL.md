@@ -10,7 +10,7 @@ description: >-
   vs. third_party), and duplicate issues first, verifying the bug is still
   unfixed on upstream fuchsia.googlesource.com/fuchsia main in an isolated
   worktree, collecting measured environment and args.gn metadata, trimmed
-  ANSI-free symbolized crash logs via `kia symbolize fuchsia` (syz-symbolize or
+  ANSI-free symbolized crash logs via `kia fuchsia symbolize` (syz-symbolize or
   native symbolizer/ffx debug symbolize), symptom-to-cause-to-impact root-cause
   analysis, and minimal standalone Zircon C/C++, Zircon core-test, or Starnix
   reproducers so the resulting Buganizer ID can populate `Fixed: <issue-id>` in
@@ -159,13 +159,13 @@ fuzzing patches or `--variant=kasan-sancov`):
 
 ```bash
 # Clean upstream core.x64 build and artifact staging (SSH ZBI, fxfs.blk, zircon.elf):
-./bin/kia build fuchsia -sourcedir "$MAIN_TREE" -config config/fuchsia/fuchsia.toml -jobs 16
+./bin/kia fuchsia build -sourcedir "$MAIN_TREE" -config config/fuchsia/fuchsia.toml -jobs 16
 
 # Boot clean Fuchsia VM under QEMU (-snapshot, serial console logged to kernel.log):
-./bin/kia qemu fuchsia -sourcedir "$MAIN_TREE" -log "$ISSUE_DIR/kernel.log" -no-halt-on-panic
+./bin/kia fuchsia qemu -sourcedir "$MAIN_TREE" -log "$ISSUE_DIR/kernel.log" -no-halt-on-panic
 
 # Cross-compile and run a standalone Zircon C/C++ reproducer (or ELF) over SSH:
-./bin/kia exec fuchsia -sourcedir "$MAIN_TREE" "$ISSUE_DIR/repro.c"
+./bin/kia fuchsia exec -sourcedir "$MAIN_TREE" "$ISSUE_DIR/repro.c"
 ```
 
 Act strictly on the result:
@@ -223,13 +223,13 @@ guess commit hashes, GN args, component IDs, QEMU versions, or line numbers:
     (`zircon.elf`, `vmzircon.with-tests`, `vmzircon`, or `physzircon`) or
     `.build-id` directory — never against a mismatched revision.
   - **Important ZSTD DWARF note**: Modern Zircon builds compress DWARF debug
-    sections with ZSTD; run `kia create-image fuchsia` (which invokes
+    sections with ZSTD; run `kia fuchsia create-image` (which invokes
     `llvm-objcopy --decompress-debug-sections`) before passing `zircon.elf` to
     Go-based `syz-symbolize`, or use Fuchsia's native `symbolizer` directly:
 
 ```bash
 # Option A: syz-symbolize (extracts canonical crash title and bt#NN frames):
-./bin/kia symbolize fuchsia \
+./bin/kia fuchsia symbolize \
     -sourcedir "$TARGET_TREE" \
     -arch x64 \
     -log "$ISSUE_DIR/kernel.log" \
@@ -237,7 +237,7 @@ guess commit hashes, GN args, component IDs, QEMU versions, or line numbers:
 
 # Option B: native Fuchsia symbolizer (best for raw {{{reset}}} / {{{bt:...}}}
 # markup across Zircon kernel, Rust frames, and Starnix / userspace crashes):
-./bin/kia symbolize fuchsia \
+./bin/kia fuchsia symbolize \
     -fuchsia-symbolizer \
     -sourcedir "$TARGET_TREE" \
     -arch x64 \
@@ -342,7 +342,7 @@ Follow Fuchsia's `docs/contribute/report-issue.md` and
   - For **Zircon syscall bugs**: Provide a minimal standalone C/C++ reproducer
     calling `zx_*` syscalls directly (cross-compiled with Fuchsia's prebuilt
     `clang --target=x86_64-unknown-fuchsia --sysroot=... -lzircon` or via
-    `./bin/kia exec fuchsia repro.c`), OR a minimal Zircon core-test case under
+    `./bin/kia fuchsia exec repro.c`), OR a minimal Zircon core-test case under
     `//zircon/system/utest/core/...` runnable via `fx core-tests` (recommended
     by Fuchsia's *Report an issue* guide when a unit test captures the bug).
     Embed the reproducer inline in a fenced `c` / `cpp` block when short
@@ -464,7 +464,7 @@ prebuilt/third_party/clang/linux-x64/bin/clang \
 ```
 
 - Boot the Fuchsia emulator/QEMU instance and run `/tmp/repro` over SSH (or run
-  via `./bin/kia qemu fuchsia` + `./bin/kia exec fuchsia repro.c`).
+  via `./bin/kia fuchsia qemu` + `./bin/kia fuchsia exec repro.c`).
 - Reproducibility: triggers `<N>/<M>` runs under `<KVM / TCG>`.
 
 ```c
@@ -582,7 +582,7 @@ minimal unprivileged/capability reach.>
   the live workspace.
 - Crash logs were symbolized against the matching unstripped Zircon ELF (with
   ZSTD DWARF decompressed for `syz-symbolize`) or `.build-id` directory via
-  `kia symbolize fuchsia` (`-fuchsia-symbolizer` with
+  `kia fuchsia symbolize` (`-fuchsia-symbolizer` with
   `FUCHSIA_ANALYTICS_DISABLED=1` when symbolizing `{{{bt:...}}}` markup),
   stripped of ANSI escapes, `\r`, and host-specific paths, and spot-checked
   against source.

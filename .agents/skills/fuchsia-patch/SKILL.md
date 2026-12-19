@@ -12,9 +12,8 @@ description: >-
   upstream fuchsia.googlesource.com/fuchsia main first, obeying Zircon C++/Rust
   invariants (no spin_loop(), fallible allocation, TA_REQ/TA_EXCL, strict
   provenance, deferred drop, <=100-column wrapping, syscall struct versioning),
-  validating with `kia build fuchsia`, `kia create-image fuchsia`, `kia qemu
-  fuchsia` + `kia exec fuchsia`, `kia crush fuchsia`, `fx format-code`, `fx
-  lint`, `fx core-tests` / `fx run-boot-test`, and preparing Gerrit CLs
+  validating with `kia fuchsia build`, `kia fuchsia create-image`, `kia fuchsia
+  qemu` + `kia fuchsia exec`, `kia fuchsia crush`, `fx format-code`, `fx lint`, `fx core-tests` / `fx run-boot-test`, and preparing Gerrit CLs
   (`Fixed: <issue-id>`, `Change-Id:`) for `git push origin HEAD:refs/for/main`.
 ---
 
@@ -37,8 +36,8 @@ legacy FVM) block image (`fxfs.blk` / `fvm.blk`), and modern Zircon ELF
 artifacts (`vmzircon.with-tests` / `vmzircon` / `physzircon`) use
 ZSTD-compressed DWARF sections.  Every QEMU/syz-crush validation must therefore
 rebuild Fuchsia, re-stage `fuchsia-ssh.zbi` / `fxfs.blk` / decompressed
-`zircon.elf` via `kia create-image fuchsia` (automatically run by full
-`kia build fuchsia`), and prove the reproducer no longer triggers the crash on
+`zircon.elf` via `kia fuchsia create-image` (automatically run by full
+`kia fuchsia build`), and prove the reproducer no longer triggers the crash on
 the freshly staged artifacts.
 
 Consult these bundled resources as part of the workflow:
@@ -53,9 +52,9 @@ Consult these bundled resources as part of the workflow:
 - [verify_kernel_fix.sh](./scripts/verify_kernel_fix.sh): Single-command helper
   that optionally runs `fx format-code` / `fx lint` / `fx clippy`, builds
   Fuchsia and stages boot artifacts via `kia` (or `fx build`), and verifies the
-  fix via QEMU + standalone reproducer (`kia qemu fuchsia` + `kia exec
-  fuchsia`), Zircon kernel boot tests (`setsid -w fx run-boot-test
-  core-tests.eng -c kernel.halt-on-panic=false`), or `kia crush fuchsia`.
+  fix via QEMU + standalone reproducer (`kia fuchsia qemu` + `kia fuchsia
+  exec`), Zircon kernel boot tests (`setsid -w fx run-boot-test
+  core-tests.eng -c kernel.halt-on-panic=false`), or `kia fuchsia crush`.
 
 ## Workflow
 
@@ -65,7 +64,7 @@ Consult these bundled resources as part of the workflow:
   `ASSERT FAILED at`, `ZIRCON KERNEL OOPS`, `Circular lock dependency
   detected`, `Lock validation failed`, `ZIRCON UNKILLABLE TASK:`,
   `Supervisor Page Fault`, or `STARNIX KERNEL PANIC`), symbolized backtrace
-  (`kia symbolize fuchsia` using `syz-symbolize -os=fuchsia` or
+  (`kia fuchsia symbolize` using `syz-symbolize -os=fuchsia` or
   `-fuchsia-symbolizer` against matching `zircon.elf` / `.build-id`),
   reproducer (`repro.c` / `repro.cc` / `repro.syz` / unit test), and build
   configuration (`args.gn`, `lk_debug_level`, `select_variant`, kernel cmdline)
@@ -233,11 +232,11 @@ which architectures were built vs. not checked):
 
 ```bash
 # Fast scoped iteration check on Zircon kernel:
-./bin/kia build fuchsia -sourcedir "$TARGET_TREE" -skip-set -target //zircon/kernel -jobs 16
+./bin/kia fuchsia build -sourcedir "$TARGET_TREE" -skip-set -target //zircon/kernel -jobs 16
 
 # Full incremental rebuild + automatic artifact refresh (zircon.elf, kernel shim,
 # fuchsia-ssh.zbi, fxfs.blk) before booting QEMU or running syz-crush:
-./bin/kia build fuchsia -sourcedir "$TARGET_TREE" -skip-set -jobs 16
+./bin/kia fuchsia build -sourcedir "$TARGET_TREE" -skip-set -jobs 16
 ```
 
 Validate the fix against BOTH the reproducer and Zircon/Fuchsia regression
@@ -260,8 +259,8 @@ setsid -w timeout 1800 "$TARGET_TREE/scripts/fx" run-boot-test core-tests.eng \
 # Component / Starnix tests (fx test manages emulator and package repo):
 (cd "$TARGET_TREE" && scripts/fx test <target> --test-filter <pattern>)
 
-# Multi-VM statistical verification via kia crush fuchsia (HostFuzzer mode):
-./bin/kia crush fuchsia -config repro/repro.cfg -infinite=false repro/repro.syz
+# Multi-VM statistical verification via kia fuchsia crush (HostFuzzer mode):
+./bin/kia fuchsia crush -config repro/repro.cfg -infinite=false repro/repro.syz
 ```
 
 Check these Fuchsia-specific verification traps before trusting a run:
@@ -269,8 +268,8 @@ Check these Fuchsia-specific verification traps before trusting a run:
 - **Stale `fuchsia-ssh.zbi` / `zircon.elf` after `fx build`**: Rebuilding
   Zircon alone does **not** refresh `out/<board>/syzkaller/fuchsia-ssh.zbi` or
   decompressed `out/<board>/syzkaller/obj/zircon.elf`!  Always re-run
-  `kia create-image fuchsia` (or omit `-no-refresh` on full `kia build
-  fuchsia`) before booting QEMU or `syz-crush`.
+  `kia fuchsia create-image` (or omit `-no-refresh` on full `kia fuchsia
+  build`) before booting QEMU or `syz-crush`.
 - **`syz-crush` config alignment**: Confirm `vm.kernel`, `vm.initrd`, `image`,
   `sshkey`, `kernel_obj` (containing freshly decompressed `zircon.elf`), and
   `kernel_src` all point to the freshly built `$TARGET_TREE` output directory,
@@ -279,18 +278,18 @@ Check these Fuchsia-specific verification traps before trusting a run:
 - **Non-interactive QEMU hangs (`SIGTTIN`/`SIGTTOU`) and panic shell**: When
   running `fx run-boot-test`, `fx core-tests`, or `fx qemu` non-interactively,
   always wrap with `setsid -w ... </dev/null` and `-c kernel.halt-on-panic=false`
-  (with `kia qemu fuchsia`, pass `-no-halt-on-panic`).
+  (with `kia fuchsia qemu`, pass `-no-halt-on-panic`).
 - **Low-cost debug logging**: Use `dprintf(INFO, ...)` / `kprintln!` in Zircon
   (outlining multi-argument logs in hot loops into `#[cold] #[inline(never)]`
   helpers), `tracing::warn!` / `log_warn!` in Starnix, and capture serial output
-  via `kia qemu fuchsia -log ...` or `fx serial` (serial captures crash tails
+  via `kia fuchsia qemu -log ...` or `fx serial` (serial captures crash tails
   that `ffx log` drops on hard panics).
 
 Interpret verification outcomes strictly:
 
 - If `fx build`, `fx format-code`, `fx lint`, or `fx clippy` fails, fix every
   error before booting or running tests.
-- If artifact staging (`kia create-image fuchsia`) fails, never test against
+- If artifact staging (`kia fuchsia create-image`) fails, never test against
   stale `fuchsia-ssh.zbi` or `zircon.elf`.
 - If reproduction still triggers the original panic, KASAN splat, assertion, or
   lockdep OOPS, revisit the root cause and revise the patch.
@@ -418,12 +417,12 @@ GIT_TERMINAL_PROMPT=0 git -C "$TARGET_TREE" push origin HEAD:refs/for/main
   strict provenance, deferred drop, no in-place syscall struct mutation,
   `LINT.IfChange` sync, `<=100` column line wrap), and includes a regression
   test when appropriate.
-- `fx format-code`, `fx lint` (and `fx clippy` for Rust edits), `kia build
-  fuchsia` / `fx build` (plus `arm64` / `x64` cross-arch check when touching
-  arch-independent Zircon code), and artifact refresh (`kia create-image
-  fuchsia`) succeeded after the final code edit.
+- `fx format-code`, `fx lint` (and `fx clippy` for Rust edits), `kia fuchsia
+  build` / `fx build` (plus `arm64` / `x64` cross-arch check when touching
+  arch-independent Zircon code), and artifact refresh (`kia fuchsia
+  create-image`) succeeded after the final code edit.
 - Reproducer ran against the freshly rebuilt and refreshed boot artifacts
-  (`kia qemu fuchsia` + `kia exec fuchsia`, `kia crush fuchsia`, and/or
+  (`kia fuchsia qemu` + `kia fuchsia exec`, `kia fuchsia crush`, and/or
   `setsid -w fx run-boot-test core-tests.eng -c kernel.halt-on-panic=false`
   checked for `All tests passed` / `[  PASSED  ]`) and no longer triggered the
   crash.
