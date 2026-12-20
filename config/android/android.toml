@@ -1,0 +1,34 @@
+# Default Android Common Kernel (ACK / GKI) Kleaf build configuration for
+# `kia android build`.
+#
+# Uses the clean upstream AOSP `server` profile by default
+# (`//common-modules/virtual-device:server_<arch>_dist`), which layers AOSP's
+# built-in `linux_distro.fragment` (DEVTMPFS, VIRTIO_BLK/NET/PCI/CONSOLE, ZRAM)
+# onto `gki_defconfig` with zero modifications to `common/` and boots the
+# existing Debian rootfs directly under QEMU with `8250.nr_uarts=4`.
+#
+# Common overrides (via TOML or CLI flags):
+# - Strict pure GKI verification: set `profile = "gki"` (targets
+#   `//common-modules/virtual-device:virtual_device_<arch>_dist`) or
+#   `profile = "kernel"` (`//common:kernel_<arch>_dist`).
+# - Clean SCM version string (removes Kleaf's default `-maybe-dirty` suffix
+#   when capturing upstream bug-report logs): set `stamp = true` or pass `-stamp`.
+# - Kernel sanitizers: set `kasan = "generic"` (or `"sw_tags"` on arm64), or
+#   `kcsan = true`, or `debug = true`.
+# - External Kconfig fragments (outside `common/` so `common/` stays clean):
+#   add Bazel labels to `defconfig_fragments = ["//path/to:fragment"]`.
+
+profile = "server"
+arch = "x86_64"
+lto = "none"
+local = true
+stamp = false
+notrim = true
+kasan = ""
+kcsan = false
+debug = false
+defconfig_fragments = []
+bazel_args = []
+
+[artifacts]
+decompress_dwarf = true
