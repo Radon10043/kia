@@ -133,6 +133,8 @@ func NewRootCommand(rt *platform.Runtime) *cobra.Command {
 
 func osDisplayName(name string) string {
 	switch name {
+	case "android":
+		return "Android"
 	case "asterinas":
 		return "Asterinas"
 	case "blueos":
