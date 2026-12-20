@@ -21,7 +21,7 @@ Use this skill to turn raw syzkaller fuzzing outputs into self-contained, indepe
 It complements per-OS bugfix and upstream reporting skills:
 
 - **Kernel bugfix and patch skills** (`linux-patch`, `freebsd-patch`, `netbsd-patch`, `redoxos-patch`, `arceos-patch`, `fuchsia-patch`, `openbsd-kernel-bugfix`, `asterinas-kernel-bugfix`): Use when applying a patch into the target kernel tree, rebuilding and staging/installing the patched kernel, proving in QEMU, `redoxer`, Zircon boot-tests, or `syz-crush` that the reproducer no longer triggers the crash, and exporting verified patch files.
-- **Upstream reporting skills** (`linux-bug-report-email`, `freebsd-bug-report`, `netbsd-bug-report`, `redoxos-bug-report`, `arceos-bug-report`, `asterinas-bug-report`, `fuchsia-bug-report`): Use when turning a verified `<hash>/` package into an upstream LKML bug report email, FreeBSD Bugzilla or NetBSD GNATS/security report, Fuchsia Issue Tracker / Google Bug Hunters report, Redox GitLab issue, or GitHub issue.
+- **Upstream reporting skills** (`linux-bug-report`, `freebsd-bug-report`, `netbsd-bug-report`, `redoxos-bug-report`, `arceos-bug-report`, `asterinas-bug-report`, `fuchsia-bug-report`): Use when turning a verified `<hash>/` package into an upstream LKML bug report email, FreeBSD Bugzilla or NetBSD GNATS/security report, Fuchsia Issue Tracker / Google Bug Hunters report, Redox GitLab issue, or GitHub issue.
 
 Consult these bundled resources as needed:
 
@@ -102,7 +102,7 @@ Verify `head -n 1 "$ISSUE_DIR/report"` matches `TITLE: $(cat "$ISSUE_DIR/descrip
 
 ## Maintainer Branch Verification Before Reporting or Fixing
 
-Never send an upstream Linux bug report (`linux-bug-report-email`) or bug fix (`linux-patch`) without first checking whether the faulting subsystem's active development branch fetched from `MAINTAINERS` already fixes the bug. Use the `MAINTAINERS` `T:` branch **only to verify whether the issue is still unfixed/reproducible upstream** (and to mention that reproduction in `report.eml`'s opening paragraph when the branch is ahead of mainline); keep `<hash>/kernel.log`, `<hash>/report`, `<hash>/README.md` root-cause/diff analysis, `linux-bug-report-email` report bodies/diffs, and `linux-patch` upstream patches grounded on the latest Linux mainline (`kernel/linux`):
+Never send an upstream Linux bug report (`linux-bug-report`) or bug fix (`linux-patch`) without first checking whether the faulting subsystem's active development branch fetched from `MAINTAINERS` already fixes the bug. Use the `MAINTAINERS` `T:` branch **only to verify whether the issue is still unfixed/reproducible upstream** (and to mention that reproduction in `report.eml`'s opening paragraph when the branch is ahead of mainline); keep `<hash>/kernel.log`, `<hash>/report`, `<hash>/README.md` root-cause/diff analysis, `linux-bug-report` report bodies/diffs, and `linux-patch` upstream patches grounded on the latest Linux mainline (`kernel/linux`):
 
 - **Resolve the subsystem `T:` Git tree and branch from `MAINTAINERS`**: Run `scripts/get_maintainer.pl` inside `kernel/linux` on the causal faulting file(s) (or on `patch.diff`), ignoring the catch-all `THE REST` (`torvalds/linux.git`) section whenever a specific subsystem section matches:
 

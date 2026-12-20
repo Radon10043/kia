@@ -2,7 +2,7 @@
 
 Workspace for analyzing and fixing Linux, FreeBSD, OpenBSD, NetBSD, and Asterinas kernel bugs found by
 syzkaller, and for preparing the resulting patches for upstream submission.
-Read this before touching anything; the `/linux-patch`, `/linux-bug-report-email`,
+Read this before touching anything; the `/linux-patch`, `/linux-bug-report`,
 `/freebsd-patch`, `/freebsd-bug-report`, `/openbsd-kernel-bugfix`, `/netbsd-patch`,
 `/netbsd-bug-report`, and `/asterinas-kernel-bugfix` skills carry the longer per-patch
 and reporting checklists.
@@ -54,7 +54,7 @@ the trees under test.
   present and not already fixed upstream. If the bug is already fixed there, cite the fixing
   commit and do not send a report or patch upstream; if the branch is behind mainline (stale),
   skip citing that `for-next`/`dev` branch; if the branch cannot be fetched, state explicitly that
-  it is unverified. Keep both `linux-bug-report-email` (`report.eml` crash report, root-cause
+  it is unverified. Keep both `linux-bug-report` (`report.eml` crash report, root-cause
   analysis, recipients, and embedded diff) and `linux-patch` (patch base, build, validation, and
   export) based on Linux mainline (`kernel/linux`), mentioning the `for-next`/`dev` branch only in
   `report.eml`'s opening paragraph when it is ahead of mainline and verified to reproduce.

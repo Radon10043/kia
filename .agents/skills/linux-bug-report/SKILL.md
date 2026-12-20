@@ -1,5 +1,5 @@
 ---
-name: linux-bug-report-email
+name: linux-bug-report
 description: >-
   Write or review a Linux kernel bug report email for LKML and subsystem
   mailing lists before sending a patch — verifying the bug is still unfixed on
@@ -15,7 +15,7 @@ description: >-
   Message-ID can populate Closes: in linux-patch.
 ---
 
-# Linux Bug Report Email
+# Linux Bug Report
 
 ## Overview
 

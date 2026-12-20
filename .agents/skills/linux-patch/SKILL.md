@@ -21,7 +21,7 @@ description: >-
 
 ## Overview
 
-Companion to `linux-bug-report-email` (the pre-patch LKML bug report whose lore
+Companion to `linux-bug-report` (the pre-patch LKML bug report whose lore
 Message-ID populates `Closes:`).  Use this skill to carry a Linux kernel bug
 all the way from crash signal to a build-tested, reproduction-verified,
 `checkpatch.pl --strict`-checked upstream `.patch` file saved directly inside
@@ -98,7 +98,7 @@ git -C .workdir/kernel/linux worktree add --detach "$MAINT_TREE" "$SUBSYS_REF"
 - **Confirm the unpatched branch before coding**: Build with
   `./bin/kia linux build -sourcedir "$MAINT_TREE" -config <issue-dir>/linux.config`
   and re-run the reproducer on unpatched `$MAINT_TREE` if not already verified
-  during `issue-repro` or `linux-bug-report-email`.  If `git -C "$MAINT_TREE"
+  during `issue-repro` or `linux-bug-report`.  If `git -C "$MAINT_TREE"
   log --oneline <mainline-sha>..HEAD -- <faulting-files>` shows an upstream
   commit already fixed the root cause, **stop and do not send a patch** —
   report the fixing commit back to the user instead.  If the remote cannot be
@@ -199,7 +199,7 @@ natural logical boundaries), covering these parts in order:
     [commit-message-guide.md](./references/commit-message-guide.md)).
   - `Reported-by:` — include **only** when crediting someone else (such as
     `syzbot+<hash>@syzkaller.appspotmail.com`); omit when the patch author
-    found and reported the bug via `linux-bug-report-email`.
+    found and reported the bug via `linux-bug-report`.
   - `Closes: https://lore.kernel.org/<list>/<message-id>/` — never invent a
     URL; use an explicit `TODO-lore-link` placeholder and call it out at
     hand-off if the report mail has not been archived on lore yet.
@@ -243,7 +243,7 @@ mv "$PATCH_TMP" "$PATCH_FILE"
   other errors, warnings, or checks, and note that explicitly at hand-off.)
 - Export each revision as `<issue-dir>/vN-0001-<subject>.patch` inside the
   issue working directory (alongside `<issue-dir>/report.eml` from
-  `linux-bug-report-email`, keeping older `v1`, `v2`, ... files intact) unless
+  `linux-bug-report`, keeping older `v1`, `v2`, ... files intact) unless
   the user asks for another output path.  **For `v1`, omit `-v` from `git
   format-patch` so the email header reads `Subject: [PATCH] ...` rather than
   `[PATCH v1]`, and prefix the saved filename with `v1-`; only `v2` and later

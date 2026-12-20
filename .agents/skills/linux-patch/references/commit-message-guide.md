@@ -135,7 +135,7 @@ Signed-off-by: Your Name <you@example.com>
 ```
 
 - **Never invent a `Closes:` link.**  If the lore Message-ID from
-  `linux-bug-report-email` is not available yet, write a visible placeholder
+  `linux-bug-report` is not available yet, write a visible placeholder
   such as `Closes: https://lore.kernel.org/<list>/TODO-lore-link/` and highlight
   it at hand-off.
 - **`Reported-by:` credits someone else only.**  When the patch author found
