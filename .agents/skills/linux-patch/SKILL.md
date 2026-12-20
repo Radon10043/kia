@@ -7,12 +7,14 @@ description: >-
   splats, lockdep warnings, hangs, UAFs, NULL dereferences, races, or
   regressions), verify the bug is still unfixed on the subsystem development
   branch fetched from MAINTAINERS, then base, build, and validate the patch on
-  Linux mainline (`kernel/linux`) via `make linux` and
-  `./syzkaller/bin/syz-crush` or QEMU (`scripts/linux/qemu.sh` +
-  `exec-c.sh`/`exec-syz.sh`), craft or audit concise plain-language commit logs
-  (≤5 lines per paragraph) and trailers (`Fixes:`, `Closes:`, `Cc: stable`,
-  `Assisted-by:`, `Signed-off-by:`), run `scripts/checkpatch.pl --strict`, and
-  export patches via `git format-patch --base=...`.
+  Linux mainline (`.workdir/kernel/linux`) via `kia linux build` and `kia linux
+  crush` or QEMU (`kia linux qemu` + `kia linux exec`), craft or audit concise
+  plain-language commit logs describing how the current kernel runs (≤5 lines
+  per paragraph, without historical `Commit <sha> added ...` prose), concise
+  `Changes in vN:` notes with `- v(N-1): https://lore.kernel.org/...` links,
+  and trailers (`Fixes:`, `Closes:`, `Cc: stable`, `Assisted-by:`,
+  `Signed-off-by:`), run `scripts/checkpatch.pl --strict`, and export patches
+  via `git format-patch --base=...`.
 ---
 
 # Linux Kernel Patch
@@ -23,18 +25,20 @@ Companion to `linux-bug-report-email` (the pre-patch LKML bug report whose lore
 Message-ID populates `Closes:`).  Use this skill to carry a Linux kernel bug
 all the way from crash signal to a build-tested, reproduction-verified,
 `checkpatch.pl --strict`-checked upstream `.patch` file saved directly inside
-the target issue's working directory (`<issue-dir>/vN-0001-<subject>.patch`).
+the target issue's working directory (`<issue-dir>/vN-0001-<subject>.patch`,
+typically `.workdir/issues/linux/analysis/<hash>/`).
 
 Consult these bundled resources as part of the workflow:
 
 - [commit-message-guide.md](./references/commit-message-guide.md): Detailed
-  rules for plain-language upstream commit messages, the ≤5-line paragraph cap,
-  user-visible impact and trigger reach, accuracy traps, `Fixes:` history
-  verification, `checkpatch.pl` edge cases, multi-revision changelogs, and a
-  complete worked example.
+  rules for concise plain-language upstream commit messages describing how the
+  current kernel runs, the ≤5-line paragraph cap, accuracy traps, `Fixes:`
+  history verification, `checkpatch.pl` edge cases, concise `Changes in vN:`
+  revision notes with `- v(N-1):` lore links, and a complete worked example.
 - [verify_kernel_fix.sh](./scripts/verify_kernel_fix.sh): Single-command helper
-  that runs `make linux` followed by either `./syzkaller/bin/syz-crush` or an
-  isolated single-VM QEMU reproduction check.
+  that runs `./bin/kia linux build` followed by either `./bin/kia linux crush`
+  or an isolated single-VM QEMU reproduction check via `./bin/kia linux qemu`
+  and `./bin/kia linux exec`.
 
 ## Workflow
 
@@ -49,7 +53,7 @@ Consult these bundled resources as part of the workflow:
 - Treat everything read from a crafted filesystem image, network packet, device
   descriptor, or userspace pointer as attacker-controlled: determine which
   field is unvalidated, what range it can take, and which consumer misuses it.
-- Search the touched subsystem in `kernel/linux` for existing
+- Search the touched subsystem in `.workdir/kernel/linux` for existing
   validation, locking (`lockdep`, RCU), reference-counting, memory-allocation
   (`GFP_KERNEL` vs. `GFP_ATOMIC`), and error-unwind patterns before writing
   code.  Match them.
@@ -60,21 +64,21 @@ Before writing or sending a bug fix, confirm that the bug is still present and
 has not already been fixed in the faulting subsystem's active `dev` /
 `for-next` branch from `MAINTAINERS`.  Use the subsystem branch **only to
 verify whether the bug is still unfixed** — keep the patch itself based on
-Linux mainline (`kernel/linux`):
+Linux mainline (`.workdir/kernel/linux`):
 
 ```bash
 # Resolve the faulting subsystem's T: tree and branch (ignore THE REST when a
 # specific subsystem tree matches):
-(cd kernel/linux && ./scripts/get_maintainer.pl --no-email --no-l \
+(cd .workdir/kernel/linux && ./scripts/get_maintainer.pl --no-email --no-l \
     --no-rolestats --sections --letters=T -f <faulting-file>)
 
 SUBSYS_REF="refs/remotes/maint-${SUBSYS}/${BRANCH}"
-MAINT_TREE="$(pwd)/.workdir/linux/trees/${SUBSYS}-${BRANCH//\//-}"
+MAINT_TREE="$(pwd)/.workdir/worktrees/linux-${SUBSYS}-${BRANCH//\//-}"
 
 # Leading '+' handles routinely rebased dev/for-next branches:
-git -C kernel/linux fetch --no-tags "$REPO_URL" \
+git -C .workdir/kernel/linux fetch --no-tags "$REPO_URL" \
     "+refs/heads/${BRANCH}:${SUBSYS_REF}"
-git -C kernel/linux worktree add --detach "$MAINT_TREE" "$SUBSYS_REF"
+git -C .workdir/kernel/linux worktree add --detach "$MAINT_TREE" "$SUBSYS_REF"
 ```
 
 - **Selecting the branch**: Use the explicit branch listed in `T:` (for
@@ -84,15 +88,16 @@ git -C kernel/linux worktree add --detach "$MAINT_TREE" "$SUBSYS_REF"
   `dev`, `next`, or remote `HEAD`).  When a subsystem maintains separate fixes
   and next trees (such as `net.git` and `net-next.git`), check the
   development/next branch so already-queued fixes are not missed.  Compare the
-  fetched branch against `kernel/linux` (`git -C kernel/linux rev-list --count
-  HEAD.."$SUBSYS_REF"`): if the subsystem branch is behind mainline (stale /
-  older than `kernel/linux`) or no subsystem Git tree exists, skip testing that
-  stale branch (proceed on latest Linux mainline `kernel/linux`, and do not
-  cite a behind-mainline `for-next` branch in hand-off or reports).  Rewrite
-  `git://git.kernel.org/` to `https://git.kernel.org/` if port 9418 is blocked.
-- **Confirm the unpatched branch before coding**: Copy the issue's `.config`
-  into `$MAINT_TREE/.config`, build (`LINUX_SRC="$MAINT_TREE" make linux`), and
-  re-run the reproducer on unpatched `$MAINT_TREE` if not already verified
+  fetched branch against `.workdir/kernel/linux` (`git -C .workdir/kernel/linux
+  rev-list --count HEAD.."$SUBSYS_REF"`): if the subsystem branch is behind
+  mainline (stale / older than `.workdir/kernel/linux`) or no subsystem Git
+  tree exists, skip testing that stale branch (proceed on latest Linux mainline
+  `.workdir/kernel/linux`, and do not cite a behind-mainline `for-next` branch
+  in hand-off or reports).  Rewrite `git://git.kernel.org/` to
+  `https://git.kernel.org/` if port 9418 is blocked.
+- **Confirm the unpatched branch before coding**: Build with
+  `./bin/kia linux build -sourcedir "$MAINT_TREE" -config <issue-dir>/linux.config`
+  and re-run the reproducer on unpatched `$MAINT_TREE` if not already verified
   during `issue-repro` or `linux-bug-report-email`.  If `git -C "$MAINT_TREE"
   log --oneline <mainline-sha>..HEAD -- <faulting-files>` shows an upstream
   commit already fixed the root cause, **stop and do not send a patch** —
@@ -101,8 +106,8 @@ git -C kernel/linux worktree add --detach "$MAINT_TREE" "$SUBSYS_REF"
 
 ### Patch Conservatively
 
-- Base and apply edits on **Linux mainline (`kernel/linux`)**, keeping the
-  change as small as possible to close the proven hole.  Avoid drive-by
+- Base and apply edits on **Linux mainline (`.workdir/kernel/linux`)**, keeping
+  the change as small as possible to close the proven hole.  Avoid drive-by
   cleanups, renames outside the failing path, or behavior changes the bug does
   not justify.
 - Preserve UAPI/ABI contracts, lock ordering, RCU grace-period rules, reference
@@ -110,45 +115,48 @@ git -C kernel/linux worktree add --detach "$MAINT_TREE" "$SUBSYS_REF"
 
 ### Build and Validate Every Patch
 
-Run the kernel build and reproduction check against Linux mainline
-(`kernel/linux`) from the workspace root with a generous timeout (or in the
-background):
+Build `./bin/kia` (`make kia`) if missing, then run the kernel build and
+reproduction check against Linux mainline (`.workdir/kernel/linux`) from the
+workspace root with a generous timeout (or in the background):
 
 ```bash
-make linux
-./syzkaller/bin/syz-crush -config repro/repro.cfg <repro-log-or-prog>
+./bin/kia linux build
+./bin/kia linux crush -config .workdir/repro/repro.cfg <repro-log-or-prog>
 ```
 
-Or use the bundled validation helper for either `syz-crush` or single-VM QEMU
-verification:
+Or use the bundled validation helper for either `kia linux crush` or single-VM
+QEMU verification:
 
 ```bash
-# Statistical multi-VM verification via syz-crush:
+# Statistical multi-VM verification via kia linux crush:
 bash .agents/skills/linux-patch/scripts/verify_kernel_fix.sh \
-    -config repro/repro.cfg repro/repro.syz
+    -config .workdir/repro/repro.cfg .workdir/repro/repro.syz
 
 # Single-VM QEMU boot + C or syz reproducer verification:
 bash .agents/skills/linux-patch/scripts/verify_kernel_fix.sh \
-    --repro repro/repro.c
+    --repro .workdir/issues/linux/analysis/<hash>/repro.c
 ```
 
-For interactive single-VM debugging (`-g` GDB stub, custom ports, symbolization),
-pair `scripts/linux/qemu.sh` with `scripts/linux/exec-c.sh`,
-`scripts/linux/exec-syz.sh`, and `scripts/linux/symbolize.sh`.  When using
-`syz-crush` (template at `config/linux/repro.cfg`), verify that `vm.kernel`
-points to the `bzImage` just built inside `kernel/linux` and `kernel_obj`
-points to `kernel/linux`.
+For interactive single-VM debugging (`-gdb`, custom ports, symbolization), pair
+`./bin/kia linux qemu` with `./bin/kia linux exec` and
+`./bin/kia linux symbolize`.  When using `./bin/kia linux crush` (template at
+`config/linux/repro.cfg`), verify that `vm.kernel` points to the `bzImage` just
+built inside `.workdir/kernel/linux` and `kernel_obj` points to
+`.workdir/kernel/linux`.
 
 Interpret verification strictly:
 
-- If `make linux` fails, fix the compile error before running any VM test.
-- If `syz-crush` or single-VM reproduction still triggers the original crash or
-  hang, revisit the root cause and revise the patch.
+- If `./bin/kia linux build` fails, fix the compile error before running any VM
+  test.
+- If `kia linux crush` or single-VM reproduction still triggers the original
+  crash or hang, revisit the root cause and revise the patch.
 - If reproduction surfaces a *different* crash, separate it from the original
   bug and report both signals distinctly.
-- If validation cannot run because images, keys, syzkaller binaries, or
-  reproducers are missing, state that explicitly — never claim a bug is fixed
-  without both a clean build and a clean reproduction run.
+- If validation cannot run because images (`.workdir/image/debian/trixie/`),
+  keys, syzkaller binaries, or reproducers are missing, state that explicitly
+  (and note `./bin/kia linux create-image` when the rootfs image is absent) —
+  never claim a bug is fixed without both a clean build and a clean
+  reproduction run.
 
 ### Write the Upstream Commit Message
 
@@ -156,7 +164,7 @@ Read [commit-message-guide.md](./references/commit-message-guide.md) before
 drafting or auditing the commit message.  Write in **plain, everyday English**
 (short direct sentences, concrete action verbs, and no unexplained jargon or
 nested struct dumps) so a reader unfamiliar with the subsystem understands it
-on first read.  Keep the log tight and distilled (**~20–35 body lines**),
+on first read.  Keep the log tight and distilled (**~18–30 body lines**),
 wrapped at **≤75 columns** (including tab-expanded code excerpts), with **every
 prose paragraph capped at five wrapped lines** (split multi-step causes at
 natural logical boundaries), covering these parts in order:
@@ -164,27 +172,27 @@ natural logical boundaries), covering these parts in order:
 - **Subject**: `subsys: <imperative phrase>`, under 75 characters, no trailing
   period, naming the code change rather than the crash symptom, and kept
   **byte-identical across revisions**.
-- **The assumption + verbatim code excerpt**: Orient a stranger to what the
-  subsystem is doing in plain words, state what the code assumes, and quote the
-  exact 1–4 source lines (indented with tabs so 8-space expansion stays ≤75
-  columns) that rely on that assumption.
-- **Why the assumption fails**: Name the unvalidated on-disk/userspace field
-  (or regressing commit cited as `commit <sha12> ("subject")`), the helper that
-  consumes or miscomputes it, and the concrete mechanism and numbers that
-  produce the bad state (splitting into two ≤5-line paragraphs if needed,
-  without replaying reproducer trivia or stack dumps).
-- **User-visible impact and trigger reach**: State what happens on a production
-  kernel (crash, memory corruption, data loss, permanent lock/directory hang)
-  and what privilege or workload triggers it (`CAP_SYS_ADMIN` mount vs.
-  unprivileged syscall).  Correct misleading sanitiser titles (e.g., linear OOB
-  landing on a freed page reported as UAF) in one sentence here.  Do **not**
-  include fuzzer/provenance meta-commentary ("Found by our syzkaller...", "not
-  seen in production") or `Cc: stable` pitches ("Stable trees want this fix
-  because...") — `Closes:` and `Cc: stable@vger.kernel.org` speak for
-  themselves.
-- **The fix in imperative mood**: State what the patch changes ("Subtract ...",
-  "Reject ...") and justify placement (or why it is not a revert of `Fixes:`)
-  if a reviewer would ask.
+- **Current behavior + verbatim code excerpt**: Orient a stranger to what the
+  subsystem currently does in plain words, state what the code assumes, and
+  quote the exact 1–4 source lines (indented with tabs so 8-space expansion
+  stays ≤75 columns) that rely on that assumption.
+- **How the current code breaks**: Explain directly how the current kernel runs
+  when hit by the bad input or race — name the unvalidated field or colliding
+  state, the helper that misuses it, and the concrete consequence.  Do **not**
+  pad prose with historical `Commit <sha12> ("...") added ...` or `Since commit
+  <sha12> ...` storytelling; leave historical attribution to the `Fixes:`
+  trailer unless a regression's behavior cannot otherwise be explained.
+- **Impact**: State the concrete effect on the running kernel (crash, memory
+  corruption, data loss, permanent directory/lock hang) in one or two direct
+  sentences.  Correct misleading sanitiser titles (e.g., linear OOB landing on
+  a freed page reported as UAF) here, and omit redundant privilege boilerplate
+  when the trigger is already clear.  Do **not** include fuzzer/provenance
+  meta-commentary ("Found by our syzkaller...", "not seen in production") or
+  `Cc: stable` pitches ("Stable trees want this fix because...") — `Closes:`
+  and `Cc: stable@vger.kernel.org` speak for themselves.
+- **The fix in imperative mood**: State concisely what the patch changes
+  ("Inspect ...", "Reject ...") and justify placement (or why it is not a
+  revert of `Fixes:`) only if a reviewer would ask.
 - **Trailers** (one trailer per line, blank line above, `Signed-off-by:` last):
   - `Fixes: <sha12> ("exact subject")` — verified at `<sha>^` in git history
     rather than copied blindly from `git blame` (see
@@ -203,36 +211,36 @@ natural logical boundaries), covering these parts in order:
 ### Run `checkpatch.pl` and Export `vN-0001-<subject>.patch`
 
 Commit the verified fix on a dedicated branch in Linux mainline
-(`kernel/linux`, based on the mainline release commit `BASE_SHA`) and export
-the patch into the target issue's working directory (`<issue-dir>`, such as
-`.workdir/linux/issue-analysis/<hash>/`) with `--base="$BASE_SHA"` so reviewers
-and CI know the exact mainline base commit:
+(`.workdir/kernel/linux`, based on the mainline release commit `BASE_SHA`) and
+export the patch into the target issue's working directory (`<issue-dir>`, such
+as `.workdir/issues/linux/analysis/<hash>/`) with `--base="$BASE_SHA"` so
+reviewers and CI know the exact mainline base commit:
 
 ```bash
 ISSUE_DIR="$(realpath <issue-dir>)"
-BASE_SHA="$(git -C kernel/linux rev-parse HEAD)"
-git -C kernel/linux checkout -B fix/<topic>
-git -C kernel/linux commit -F commit.txt -- <files>
+BASE_SHA="$(git -C .workdir/kernel/linux rev-parse HEAD)"
+git -C .workdir/kernel/linux checkout -B fix/<topic>
+git -C .workdir/kernel/linux commit -F commit.txt -- <files>
 
 # Initial submission (v1): omit -v so Subject: uses [PATCH] (not [PATCH v1]),
 # then save as v1-0001-<subject>.patch:
-PATCH_TMP="$(git -C kernel/linux format-patch --base="$BASE_SHA" \
+PATCH_TMP="$(git -C .workdir/kernel/linux format-patch --base="$BASE_SHA" \
     -o "$ISSUE_DIR" -1)"
 PATCH_FILE="$ISSUE_DIR/v1-$(basename "$PATCH_TMP")"
 mv "$PATCH_TMP" "$PATCH_FILE"
 
 # Follow-up revisions (v2+): pass -v N so Subject: uses [PATCH vN]:
-# PATCH_FILE="$(git -C kernel/linux format-patch --base="$BASE_SHA" -v 2 \
+# PATCH_FILE="$(git -C .workdir/kernel/linux format-patch --base="$BASE_SHA" -v 2 \
 #     -o "$ISSUE_DIR" -1)"
 
-(cd kernel/linux && ./scripts/checkpatch.pl --strict "$PATCH_FILE")
+(cd .workdir/kernel/linux && ./scripts/checkpatch.pl --strict "$PATCH_FILE")
 ```
 
-- Always run `checkpatch.pl --strict` **from inside `kernel/linux`** so it can
-  resolve `Fixes:` commit IDs without emitting spurious `Unknown commit id`
-  warnings.  (If the target kernel's `@signature_tags` does not yet list
-  `Assisted-by:`, re-verify with `--ignore BAD_SIGN_OFF` to confirm zero other
-  errors, warnings, or checks, and note that explicitly at hand-off.)
+- Always run `checkpatch.pl --strict` **from inside `.workdir/kernel/linux`**
+  so it can resolve `Fixes:` commit IDs without emitting spurious `Unknown
+  commit id` warnings.  (If the target kernel's `@signature_tags` does not yet
+  list `Assisted-by:`, re-verify with `--ignore BAD_SIGN_OFF` to confirm zero
+  other errors, warnings, or checks, and note that explicitly at hand-off.)
 - Export each revision as `<issue-dir>/vN-0001-<subject>.patch` inside the
   issue working directory (alongside `<issue-dir>/report.eml` from
   `linux-bug-report-email`, keeping older `v1`, `v2`, ... files intact) unless
@@ -241,12 +249,16 @@ mv "$PATCH_TMP" "$PATCH_FILE"
   `[PATCH v1]`, and prefix the saved filename with `v1-`; only `v2` and later
   use `-v N` (`Subject: [PATCH vN] ...`).**  (When a subsystem requires a tree
   tag such as `[PATCH net]` or `[PATCH net-next]`, pass `--subject-prefix`
-  accordingly.)  For `v2+`, place a `Changes in vN:` changelog **below the
-  `---` separator** (newest first, with version-pinned `elixir.bootlin.com`
-  links when referencing code) so revision notes stay out of git history.
+  accordingly.)
+- **Keep `Changes in vN:` below `---` brief and linked**: For `v2+`, place a
+  `Changes in vN:` block **below the `---` separator** (newest first) using
+  short, single-line (at most two-line) bullets summarizing only what changed
+  since the prior revision, ending with a verified lore link to the previous
+  version (`- v<N-1>: https://lore.kernel.org/<list>/<message-id>/`).  Never
+  invent a lore URL.
 - If the commit message or diff changes after exporting, re-export immediately
-  (and re-run `make linux` + verification if any code changed) so the `.patch`
-  file never drifts from `kernel/linux`.
+  (and re-run `./bin/kia linux build` + verification if any code changed) so
+  the `.patch` file never drifts from `.workdir/kernel/linux`.
 - Send each patch revision as a **new top-level thread** to the `M:` maintainer
   and `L:` list from `MAINTAINERS`, never as a reply to the bug report or a
   prior patch thread.
@@ -255,25 +267,27 @@ mv "$PATCH_TMP" "$PATCH_FILE"
 
 - The faulting subsystem's `MAINTAINERS` `T:` development branch (`$MAINT_TREE`)
   was fetched and checked first to confirm the bug is still unfixed upstream.
-- Root cause confirmed in Linux mainline (`kernel/linux`) source; fix is
-  minimal, based on Linux mainline (`--base="$BASE_SHA"`), and matches
+- Root cause confirmed in Linux mainline (`.workdir/kernel/linux`) source; fix
+  is minimal, based on Linux mainline (`--base="$BASE_SHA"`), and matches
   subsystem locking, RCU, allocation-context, and lifetime conventions.
-- `make linux` succeeded on Linux mainline (`kernel/linux`) after the final
-  code change.
-- `./syzkaller/bin/syz-crush` or QEMU single-VM reproduction ran against the
+- `./bin/kia linux build` succeeded on Linux mainline (`.workdir/kernel/linux`)
+  after the final code change.
+- `./bin/kia linux crush` or QEMU single-VM reproduction ran against the
   freshly built mainline `bzImage` and no longer triggered the bug.
-- Commit message uses plain, distilled language, keeps **every prose paragraph
+- Commit message describes how the current kernel runs directly without
+  historical `Commit <sha> added ...` narration, keeps **every prose paragraph
   within five wrapped lines** at ≤75 columns, omits fuzzer/stable-tree
   meta-commentary, and covers all parts in
   [commit-message-guide.md](./references/commit-message-guide.md) (verbatim code
-  excerpt, user-visible impact and trigger reach, and `Fixes:` verified against
-  `<sha>^`).
+  excerpt, concrete impact, and `Fixes:` verified against `<sha>^`).
 - Every trailer sits on its own line with `Signed-off-by:` last, no invented
   `Closes:` link, and any `TODO-lore-link` placeholder called out plainly.
 - Exported `<issue-dir>/vN-0001-<subject>.patch` uses `Subject: [PATCH]` (not
   `[PATCH v1]`) for the first submission and `Subject: [PATCH vN]` for `v2+`,
-  and passed `scripts/checkpatch.pl --strict` run from inside `kernel/linux`.
+  keeps `Changes in vN:` concise with `- v<N-1>: https://lore.kernel.org/...`,
+  and passed `scripts/checkpatch.pl --strict` run from inside
+  `.workdir/kernel/linux`.
 - Hand-off states the verdict in the first line, mainline base release/SHA plus
   verified `MAINTAINERS` `T:` tree/branch/SHA, files changed, plain-language
-  root cause, exact `make linux` / `checkpatch.pl` / reproducer status (with
-  duration), remaining placeholders, and anything left unverified.
+  root cause, exact `kia linux build` / `checkpatch.pl` / reproducer status
+  (with duration), remaining placeholders, and anything left unverified.

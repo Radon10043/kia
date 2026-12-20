@@ -4,31 +4,37 @@
 
 The diff proves the fix; the commit message has to prove the *bug*.  A reviewer
 who has never seen the reproducer must be able to read the commit message alone
-and answer: what assumption did the code make, what broke it, and why is the
-fix placed where it is.
+and answer: what does the current code do, how does it fail, and what does the
+fix change.
 
-One more question belongs to the maintainer applying the patch: what does this
-bug actually do to a user, and how is it reached?  State the concrete
-user-visible effect and trigger conditions directly; leave discovery provenance
-to `Closes:` and backport routing to `Cc: stable@vger.kernel.org` rather than
-adding fuzzer or stable-tree meta-commentary in prose.
+State how the **current kernel** runs directly and what breaks.  Leave
+historical provenance to `Fixes:`, discovery provenance to `Closes:`, and
+backport routing to `Cc: stable@vger.kernel.org` rather than padding prose with
+commit-history storytelling or fuzzer/stable-tree meta-commentary.
 
 ## Write It Plain and Short
 
-The failure mode of a first draft is not vagueness — it is length and jargon.
-Aim for a **distilled ~20–35 lines of body**, written in **plain, everyday
-English** so a kernel developer who has never opened this filesystem or driver
-understands it on first read:
+The failure mode of a first draft is not vagueness — it is length, git-history
+chatter, and jargon.  Aim for a **distilled ~18–30 lines of body**, written in
+**plain, everyday English** so a kernel developer who has never opened this
+filesystem or driver understands it on first read:
 
+- **Describe current behavior directly**: Write in present tense about how the
+  current kernel executes (`gfs2_create_inode() allocates a disk block and
+  retries unconditionally on -EBUSY`, `nilfs_clear_folio_dirty() skips clearing
+  a folio when any buffer head on it is still busy`).  Do **not** open or pad
+  paragraphs with `Commit <sha12> ("...") added ...` or `Since commit <sha12>
+  ("...")` narration — the `Fixes:` trailer already identifies the introducing
+  commit.  Cite a commit in prose only in rare cases where a regression's
+  mechanism genuinely cannot be stated without naming it.
 - **Use plain words and concrete action verbs**: Prefer simple actions (`moves
   buffers to a local dispose list`, `reserves log space for every block`) over
   subsystem noun-stacks and parenthetical struct-hierarchy dumps.  Explain any
   required subsystem term in half a plain clause where it first appears.
 - **Cap every prose paragraph at five wrapped lines**: Keep **every prose
   paragraph to at most five lines** at 72–75 columns.  When a multi-step
-  mechanism or impact summary needs more room, split it into two short ≤5-line
-  paragraphs at a natural logical boundary instead of writing an 8–12 line
-  wall of text.
+  mechanism or fix needs more room, split it into two short ≤5-line paragraphs
+  at a natural logical boundary instead of writing an 8–12 line wall of text.
 - **Keep one idea per sentence and cut filler**: Apply two tests to every
   sentence before keeping it:
   - **Does deleting it weaken the proof that the bug or fix is real?**  If not,
@@ -38,14 +44,17 @@ understands it on first read:
 
 Trim these recurring items out of drafts:
 
+- **Historical commit backstory**: Paragraphs explaining when or why an older
+  commit added the buggy code (`Commit <sha12> ("...") added that retry loop
+  for ...`).  State what the current code does and put the SHA in `Fixes:`.
 - **The reproducer's itinerary**: Which ioctl argument, mount path, loop
   device, or intermediate errno appeared along the way.  Keep the *mechanism*,
   drop the trip.
 - **Fuzzer provenance and stable-tree pitches**: Drop "Found by our syzkaller
   run...", "reproducer in the report, not seen in production", and "Stable
   trees want this fix because...".  `Closes:` already links to the report and
-  reproducer, and `Cc: stable@vger.kernel.org` plus the stated user-visible
-  impact speak for themselves.
+  reproducer, and `Cc: stable@vger.kernel.org` plus the stated impact speak for
+  themselves.
 - **Waypoint function names**: `nilfs_ioctl_free_vblocknrs()` calling
   `nilfs_palloc_freev()` is navigation, not evidence.  Name only the functions
   that make or break the assumption.
@@ -67,32 +76,24 @@ body line at **≤75 columns** (after 8-column tab expansion), and keeping
   that do not fit in their block`, not `gfs2: fix KASAN use-after-free`).  Keep
   the subject **byte-identical across revisions** so email threads and CI runs
   stay linked.
-- **The assumption and verbatim excerpt**: Open with what the subsystem is
-  trying to accomplish in plain terms ("While garbage collection runs, nilfs2
-  keeps a shadow copy of the DAT metadata file's page cache so that it can roll
-  the file back if GC fails"), state what it takes for granted, and quote the
+- **Current behavior and verbatim excerpt**: Open with what the subsystem
+  currently does in plain terms, state what it takes for granted, and quote the
   short **verbatim code excerpt** (indented with tabs, ≤75 columns expanded)
   that relies on that assumption.
-- **Why the assumption does not hold**: For unvalidated input, name the
-  on-disk or userspace field and the helper that consumes it before validating.
-  For a regression, cite `commit <sha12> ("subject")`.  State the two or three
-  code facts that produce the invalid state and the concrete consequence.
-- **Impact and reach**: Cover two points concisely without fuzzer or
-  stable-tree meta-commentary:
-  - **Effect**: What happens to a machine running a production kernel (memory
-    corruption, crash, data loss, permanent directory/lock hang, or leaked
-    inconsistent state), plus the reported sanitiser or assertion splat when
-    relevant.  When a sanitiser or hung-task title names a secondary victim or
-    mislabels a linear overrun on a freed page as use-after-free, clarify that
-    in one sentence here.
-  - **Reach**: What privilege, configuration, or concurrent operation triggers
-    the bug (`CAP_SYS_ADMIN` to mount a crafted/minimum-log image, an
-    unprivileged syscall, or unmount racing with slab reclaim).
-- **The fix in imperative mood**: One or two imperative sentences ("Use ...",
-  "Subtract ...", "Reject ...").  Drop "we can", "this patch", and "in order to
-  fix this issue".  If a reviewer would ask why the check sits *here* rather
-  than in another helper — or why it does not simply revert `Fixes:` — answer
-  that in half a sentence.
+- **How the current code breaks**: Name the unvalidated on-disk or userspace
+  field (or colliding runtime state) and the helper that consumes or misuses
+  it.  State the two or three code facts that produce the bad state and the
+  concrete consequence, without narrating git history.
+- **Impact**: State the concrete effect on a running kernel (crash, memory
+  corruption, data loss, permanent directory/lock hang) in one or two direct
+  sentences.  Clarify misleading sanitiser or hung-task titles here when
+  relevant (for example, a linear overrun on a freed page labeled as UAF).
+  Mention trigger privilege (`CAP_SYS_ADMIN` mount vs. unprivileged syscall)
+  only when it is not already obvious from the trigger condition.
+- **The fix in imperative mood**: One or two short imperative paragraphs
+  ("Inspect ...", "Subtract ...", "Reject ...").  Drop "we can", "this patch",
+  and "in order to fix this issue".  Justify placement (or why it is not a
+  revert of `Fixes:`) only if a reviewer would ask.
 
 Follow with a blank line and the trailers.
 
@@ -149,10 +150,10 @@ Find where the missing check **never existed** (or where a guarantee was
 removed), not merely who touched the line last in `git blame`:
 
 ```bash
-git -C kernel/linux show <sha>^:<path> | sed -n '/<func>/,/^}/p'
-git -C kernel/linux log --oneline <sha>..HEAD -- <path>
-git -C kernel/linux log --diff-filter=A --follow --oneline -- <path>
-git -C kernel/linux describe --contains <sha>
+git -C .workdir/kernel/linux show <sha>^:<path> | sed -n '/<func>/,/^}/p'
+git -C .workdir/kernel/linux log --oneline <sha>..HEAD -- <path>
+git -C .workdir/kernel/linux log --diff-filter=A --follow --oneline -- <path>
+git -C .workdir/kernel/linux describe --contains <sha>
 ```
 
 Confirm all three conditions before writing `Fixes:`:
@@ -174,12 +175,12 @@ Watch for two `Fixes:` traps:
 
 ## Mechanics Enforced by `checkpatch.pl`
 
-- **Cite commits in prose as `commit <sha12> ("subject")`**: A bare SHA in
-  prose triggers `ERROR: GIT_COMMIT_ID`.  Only the `Fixes:` trailer takes a
-  bare SHA.
-- **Run `checkpatch.pl --strict` with `kernel/linux` as the working directory**:
-  Running it from outside the kernel tree prevents git SHA lookup and triggers
-  false `WARNING: Unknown commit id` messages.
+- **If a commit must be cited in prose, write `commit <sha12> ("subject")`**:
+  A bare SHA in prose triggers `ERROR: GIT_COMMIT_ID`.  Only the `Fixes:`
+  trailer takes a bare SHA.
+- **Run `checkpatch.pl --strict` with `.workdir/kernel/linux` as the working
+  directory**: Running it from outside the kernel tree prevents git SHA lookup
+  and triggers false `WARNING: Unknown commit id` messages.
 - **Wrap commit log body lines at ≤75 columns** (`COMMIT_LOG_LONG_LINE`),
   counting tabs as 8-column stops.  Trailers are exempt and must never be
   folded across lines.
@@ -189,8 +190,8 @@ Watch for two `Fixes:` traps:
 - **Dry-run a commit message before committing**:
   ```bash
   { printf 'From: X <x@y>\nSubject: [PATCH] '; cat commit.txt;
-    echo '---'; git -C kernel/linux diff; } > /tmp/m.patch
-  (cd kernel/linux && ./scripts/checkpatch.pl --strict /tmp/m.patch)
+    echo '---'; git -C .workdir/kernel/linux diff; } > /tmp/m.patch
+  (cd .workdir/kernel/linux && ./scripts/checkpatch.pl --strict /tmp/m.patch)
   ```
 - **`Assisted-by:` vs. `@signature_tags`**: Use `Assisted-by: <Tool>:<model>`.
   On kernel trees whose `scripts/checkpatch.pl` has not yet added `Assisted-by:`
@@ -205,10 +206,24 @@ Watch for two `Fixes:` traps:
   `Subject:` header reads `[PATCH] <subject>`.  Pass `-v N` (`Subject: [PATCH
   vN] <subject>`) only for `v2` and later revisions, keeping all prior `v1`,
   `v2`, ... files intact.
-- Keep `Changes in vN:` **below the `---` line** on `v2+` (newest revision
-  first, preserving the full history of earlier revisions) so it stays out of
-  git history.  Use version-pinned `elixir.bootlin.com` links when referencing
-  source lines in revision notes.
+- **Keep `Changes in vN:` short and include a prior-version link**: Place
+  `Changes in vN:` **below the `---` line** on `v2+` (newest revision first,
+  preserving earlier revision blocks) so it stays out of git history.  Keep
+  each bullet to one short line (at most two lines) stating only what changed,
+  and add `- v<N-1>: https://lore.kernel.org/<list>/<message-id>/` pointing to
+  the verified `Message-ID` of the previous submission (never invent a URL):
+
+  ```text
+  ---
+  Changes in v2:
+  - Keep insert_inode_locked4() and inspect collisions via ilookup5().
+  - Unwind transient SIGKILL (-EINTR) and 5-second timeout (-EBUSY) via
+    fail_gunlock2 without withdrawing the filesystem.
+  - Defer ip->i_gl assignment until after gfs2_trans_begin().
+  - Report corruption on GFS2_I(old) instead of dip.
+  - v1: https://lore.kernel.org/lkml/<message-id>/
+  ```
+
 - Reserve `[PATCH RESEND]` / `[PATCH vN RESEND]` strictly for patches
   **unmodified byte-for-byte**; even reflowing a paragraph makes it `v(N+1)`.
 - Send every revision as a **new top-level email thread** to the `M:`
@@ -216,44 +231,43 @@ Watch for two `Fixes:` traps:
 
 ## Worked Example
 
-Below is a complete message following the logical order with plain prose and
-≤5 lines per paragraph (in the actual commit log, only the two-line code
-excerpt is tab-indented):
+Below is a complete message following the current-behavior-first style with
+plain prose and ≤5 lines per paragraph (in the actual commit log, only the
+four-line code excerpt is tab-indented):
 
 ```text
-nilfs2: clear folio dirty flag when copying back from the shadow map
+gfs2: avoid infinite retry on inode hash collision in gfs2_create_inode
 
-During garbage collection, nilfs2 keeps a shadow copy of the DAT
-metadata file's page cache so it can roll changes back if GC fails.
-nilfs_clear_dirty_pages() first clears dirty folios in the DAT cache,
-and nilfs_copy_back_pages() then overwrites them, warning if any
-destination folio is still dirty:
+When creating a new file or directory, gfs2_create_inode() allocates a
+disk block and inserts the new inode into the inode hash table keyed by
+its block address, retrying unconditionally on -EBUSY:
 
-	/* overwrite existing folio in the destination cache */
-	WARN_ON(folio_test_dirty(dfolio));
+	if (error == -EBUSY)
+		goto retry;
+	if (error)
+		goto fail_gunlock2;
 
-Since commit ca76bb226bf4 ("nilfs2: do not force clear folio if buffer
-is referenced"), nilfs_clear_folio_dirty() skips clearing a folio when
-any buffer head on it is still busy.  Meanwhile, nilfs_mdt_read_block()
-starts read-ahead on following blocks without waiting, leaving those
-read-ahead buffers locked when it returns.
+If a corrupt resource group bitmap marks a live dinode block (such as
+statfs, rindex, quota, or root) as GFS2_BLKST_FREE, alloc_dinode()
+returns that live block address.  insert_inode_locked4() finds the live
+inode still hashed, drops its temporary reference, and returns -EBUSY.
 
-When the block size is smaller than the page size, one folio holds
-multiple blocks and can contain both a dirty block and a locked
-read-ahead buffer.  Such a folio stays dirty past the clear step and
-triggers the WARN_ON() during copy-back.
+Given a corrupted image, gfs2_create_inode() then spins forever while
+holding inode_lock(dir) and the exclusive directory glock.  Concurrent
+lookups block forever in gfs2_permission().
 
-This leaves the folio dirty with no dirty buffer under it when the GC
-ioctl is asked to free an unmapped virtual block number on a mounted
-nilfs2 filesystem.
+On -EBUSY, inspect the colliding inode with ilookup5().  If it is live
+(i_nlink != 0), report corruption on that inode via
+gfs2_consist_inode(), skip deallocating its block, and fail with -EIO.
 
-Call __nilfs_clear_folio_dirty() on the destination folio before
-overwriting it in nilfs_copy_back_pages(), rather than making
-nilfs_clear_folio_dirty() force-clear busy buffers again.
+Otherwise retry for up to 5 seconds, and unwind via fail_gunlock2
+without withdrawing on SIGKILL (-EINTR) or timeout.  Defer writing
+io_gl->gl_no_formal_ino and ip->i_gl until insertion and
+gfs2_trans_begin() succeed so early aborts safely free the new blocks.
 
-Fixes: ca76bb226bf4 ("nilfs2: do not force clear folio if buffer is referenced")
+Fixes: 4ec3c19d058f ("gfs2: Handle -EBUSY result of insert_inode_locked4")
 Closes: https://lore.kernel.org/lkml/<message-id>/
 Cc: stable@vger.kernel.org
-Assisted-by: Claude Code:claude-opus-5
+Assisted-by: Antigravity:Gemini
 Signed-off-by: Your Name <you@example.com>
 ```

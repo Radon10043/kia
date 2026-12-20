@@ -4,20 +4,21 @@ set -Eeuo pipefail
 usage() {
   cat <<'USAGE'
 Usage:
-  verify_kernel_fix.sh -config <manager.cfg> [syz-crush-args...]
+  verify_kernel_fix.sh -config <manager.cfg> [kia-crush-args...]
   verify_kernel_fix.sh [--repro <repro.c|repro.syz|repro.prog>] [--duration <SEC>]
 
 Run from the kernel-bug-analysis repository root after applying a Linux patch.
 The script runs:
-  - make linux
+  - ./bin/kia linux build (building ./bin/kia via `make kia` first if missing)
   - Either:
-     - ./syzkaller/bin/syz-crush [args...] when -config is passed; or
-     - Single-VM QEMU boot + C or syz reproducer run (default: repro/repro.c)
-       when -config is NOT passed, verifying no kernel BUG/KASAN/UBSAN/Oops/panic
-       or hung-task splat occurs.
+     - ./bin/kia linux crush [args...] when -config is passed; or
+     - Single-VM QEMU boot (`kia linux qemu`) + C, ELF, or syz reproducer run
+       (`kia linux exec`, default: .workdir/repro/repro.c) when -config is NOT
+       passed, verifying no kernel BUG/KASAN/UBSAN/Oops/panic or hung-task
+       splat occurs.
 
-Environment variables forwarded to make / scripts:
-  LINUX_SRC, LINUX_IMAGE, LINUX_SSHKEY, CC, JOBS
+Environment variables forwarded to kia:
+  KIA_BIN, LINUX_SRC, LINUX_IMAGE, LINUX_SSHKEY, CC, JOBS
 
 Logs are written under ${TMPDIR:-/tmp}/linux-patch-logs by default.
 Set LOG_DIR to override the log root.
@@ -33,6 +34,17 @@ repo_root="$(pwd)"
 if [[ ! -e "Makefile" ]]; then
   printf 'error: no Makefile found in %s; run this from the repository root\n' "${repo_root}" >&2
   exit 2
+fi
+
+kia_bin="${KIA_BIN:-./bin/kia}"
+if [[ ! -x "${kia_bin}" ]]; then
+  if [[ "${kia_bin}" == "./bin/kia" ]]; then
+    printf '==> Building %s via make kia\n' "${kia_bin}"
+    make kia
+  else
+    printf 'error: %s is missing or not executable\n' "${kia_bin}" >&2
+    exit 2
+  fi
 fi
 
 use_crush=0
@@ -71,24 +83,18 @@ if [[ "$use_crush" -eq 0 ]]; then
     esac
   done
   if [[ -z "$repro_file" ]]; then
-    if [[ -f "repro/repro.c" ]]; then
-      repro_file="repro/repro.c"
-    elif [[ -f "repro/repro.syz" ]]; then
-      repro_file="repro/repro.syz"
-    elif [[ -f "repro/repro.prog" ]]; then
-      repro_file="repro/repro.prog"
+    if [[ -f ".workdir/repro/repro.c" ]]; then
+      repro_file=".workdir/repro/repro.c"
+    elif [[ -f ".workdir/repro/repro.syz" ]]; then
+      repro_file=".workdir/repro/repro.syz"
+    elif [[ -f ".workdir/repro/repro.prog" ]]; then
+      repro_file=".workdir/repro/repro.prog"
     else
-      repro_file="repro/repro.c"
+      repro_file=".workdir/repro/repro.c"
     fi
   fi
   if [[ ! -f "$repro_file" ]]; then
     printf 'error: reproducer %s does not exist\n' "$repro_file" >&2
-    exit 2
-  fi
-else
-  syz_crush="./syzkaller/bin/syz-crush"
-  if [[ ! -x "${syz_crush}" ]]; then
-    printf 'error: %s is missing or not executable\n' "${syz_crush}" >&2
     exit 2
   fi
 fi
@@ -96,29 +102,46 @@ fi
 log_root="${LOG_DIR:-${TMPDIR:-/tmp}/linux-patch-logs}"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 log_dir="${log_root}/${stamp}"
-build_log="${log_dir}/make-kernel.log"
+build_log="${log_dir}/build-kernel.log"
 
 mkdir -p "${log_dir}"
+
+kernel_src="${LINUX_SRC:-.workdir/kernel/linux}"
+vm_image="${LINUX_IMAGE:-.workdir/image/debian/trixie/trixie.img}"
+ssh_key="${LINUX_SSHKEY:-.workdir/image/debian/trixie/trixie.id_rsa}"
 
 printf 'Repository: %s\n' "${repo_root}"
 printf 'Log directory: %s\n' "${log_dir}"
 
-printf '\n==> Building Linux kernel: make linux\n'
-if ! make linux 2>&1 | tee "${build_log}"; then
-  printf '\nmake linux failed; see %s\n' "${build_log}" >&2
+build_args=(linux build -sourcedir "${kernel_src}")
+if [[ -n "${CC:-}" ]]; then
+  build_args+=(-cc "${CC}")
+fi
+if [[ -n "${JOBS:-}" ]]; then
+  build_args+=(-jobs "${JOBS}")
+fi
+
+printf '\n==> Building Linux kernel: %s' "${kia_bin}"
+for arg in "${build_args[@]}"; do
+  printf ' %q' "${arg}"
+done
+printf '\n'
+
+if ! "${kia_bin}" "${build_args[@]}" 2>&1 | tee "${build_log}"; then
+  printf '\nkia linux build failed; see %s\n' "${build_log}" >&2
   exit 1
 fi
 
 if [[ "$use_crush" -eq 1 ]]; then
   crush_log="${log_dir}/syz-crush.log"
-  printf '\n==> Running syz-crush: %s' "${syz_crush}"
+  printf '\n==> Running syz-crush: %s linux crush' "${kia_bin}"
   for arg in "$@"; do
     printf ' %q' "${arg}"
   done
   printf '\n'
 
-  if ! "${syz_crush}" "$@" 2>&1 | tee "${crush_log}"; then
-    printf '\nsyz-crush failed or reproduced a crash; see %s\n' "${crush_log}" >&2
+  if ! "${kia_bin}" linux crush "$@" 2>&1 | tee "${crush_log}"; then
+    printf '\nkia linux crush failed or reproduced a crash; see %s\n' "${crush_log}" >&2
     exit 1
   fi
 
@@ -128,9 +151,6 @@ if [[ "$use_crush" -eq 1 ]]; then
   exit 0
 fi
 
-kernel_src="${LINUX_SRC:-kernel/linux}"
-vm_image="${LINUX_IMAGE:-image/debian/trixie/trixie.img}"
-ssh_key="${LINUX_SSHKEY:-image/debian/trixie/trixie.id_rsa}"
 kernel_log="${log_dir}/kernel.log"
 repro_log="${log_dir}/repro-exec.log"
 
@@ -152,13 +172,13 @@ cleanup_vm() {
 trap cleanup_vm EXIT
 
 printf '\n==> Booting Linux VM (%s) on SSH port %s\n' "${vm_image}" "${ssh_port}"
-bash scripts/linux/qemu.sh \
-  -k "${kernel_src}" \
-  -i "${vm_image}" \
-  -s "${ssh_port}" \
-  -q 0 \
-  -m 0 \
-  -l "${kernel_log}" >/dev/null 2>&1 &
+"${kia_bin}" linux qemu \
+  -kernel "${kernel_src}" \
+  -image "${vm_image}" \
+  -ssh-port "${ssh_port}" \
+  -qmp-port 0 \
+  -monitor-port 0 \
+  -log "${kernel_log}" >/dev/null 2>&1 &
 qemu_pid=$!
 
 ssh_ready=0
@@ -167,7 +187,7 @@ for _ in $(seq 1 90); do
     printf 'error: QEMU exited before SSH became ready; see %s\n' "${kernel_log}" >&2
     exit 1
   fi
-  if ssh -p "${ssh_port}" -F /dev/null -o UserKnownHostsFile=/dev/null \
+  if ssh -n -p "${ssh_port}" -F /dev/null -o UserKnownHostsFile=/dev/null \
     -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=no \
     -o ConnectTimeout=2 -i "${ssh_key}" root@127.0.0.1 true >/dev/null 2>&1; then
     ssh_ready=1
@@ -183,13 +203,11 @@ fi
 
 printf '==> Running reproducer (%s) for up to %ss\n' "${repro_file}" "${duration_sec}"
 set +e
-if [[ "$repro_file" == *.syz || "$repro_file" == *.prog ]]; then
-  timeout "${duration_sec}" bash scripts/linux/exec-syz.sh \
-    -f "${repro_file}" -s "${ssh_port}" -k "${ssh_key}" >"${repro_log}" 2>&1
-else
-  timeout "${duration_sec}" bash scripts/linux/exec-c.sh \
-    -f "${repro_file}" -s "${ssh_port}" -k "${ssh_key}" >"${repro_log}" 2>&1
-fi
+timeout "$((duration_sec + 15))" "${kia_bin}" linux exec \
+  -file "${repro_file}" \
+  -ssh-port "${ssh_port}" \
+  -key "${ssh_key}" \
+  -timeout "${duration_sec}" >"${repro_log}" 2>&1
 exec_rc=$?
 set -e
 
