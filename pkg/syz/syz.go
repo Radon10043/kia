@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 
 	"github.com/Radon10043/kia/pkg/image"
 	"github.com/Radon10043/kia/pkg/proc"
@@ -176,4 +177,32 @@ func isExecutable(path string) bool {
 		return false
 	}
 	return st.Mode().Perm()&0o111 != 0
+}
+
+// ResolveTargetOS maps a logical target OS to the OS identifier recognized by
+// the syzkaller checkout at syzDir. Upstream syzkaller targets Android kernels
+// using OS="linux", while custom syzkaller forks may register a dedicated
+// "android" target under sys/android or sys/targets.
+func ResolveTargetOS(syzDir, targetOS string) string {
+	norm := strings.ToLower(strings.TrimSpace(targetOS))
+	if norm != "android" {
+		return norm
+	}
+	if syzDir != "" {
+		if st, err := os.Stat(filepath.Join(syzDir, "sys", "android")); err == nil && st.IsDir() {
+			return "android"
+		}
+		for _, cand := range []string{
+			filepath.Join(syzDir, "sys", "targets", "targets.go"),
+			filepath.Join(syzDir, "sys", "targets", "common.go"),
+		} {
+			if raw, err := os.ReadFile(cand); err == nil {
+				text := string(raw)
+				if strings.Contains(text, `Android = "android"`) || strings.Contains(text, `"android":`) {
+					return "android"
+				}
+			}
+		}
+	}
+	return "linux"
 }
