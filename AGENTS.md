@@ -17,6 +17,8 @@ and reporting checklists.
 | `kernel/netbsd/` | NetBSD (`NetBSD/src`) kernel tree under test. Cross-built by `make netbsd` via `./build.sh` (outputs `netbsd` and unstripped `netbsd.gdb` under `kernel/netbsd/build/obj`) and installed into a VM image by `make netbsd-install`. |
 | `kernel/asterinas/` | Asterinas (`asterinas`) Rust framekernel tree under test. Built by `make asterinas` (outputs `bzImage` and unstripped `vmlinux` to `kernel/asterinas/`) and installed into a VM image by `make asterinas-install`. |
 | `syzkaller/` | syzkaller checkout; host binaries in `syzkaller/bin/` (`syz-crush`, `syz-symbolize`, ...) and target binaries in `syzkaller/bin/linux_amd64/`, `syzkaller/bin/freebsd_amd64/`, `syzkaller/bin/openbsd_amd64/`, and `syzkaller/bin/netbsd_amd64/`. Built by `make syzutils-linux` / `make syzutils-freebsd` / `make syzutils-openbsd` / `make syzutils-netbsd` / `make syzutils-asterinas`. |
+| `config/android/android.toml` | Default Android Common Kernel (ACK / GKI) Kleaf build config (`profile = "server"` targeting `//common-modules/virtual-device:server_<arch>_dist`, zero edits to `common/`). |
+| `config/android/repro.cfg` | Android syz-manager/syz-crush config **template** (full syscall set enabled by default); `__WORKDIR__` / `__KERNEL_OBJ__` / `__KERNEL_SRC__` / `__IMAGE__` / `__SSHKEY__` / `__SYZKALLER__` / `__KERNEL__` are placeholders to resolve into a working copy. |
 | `config/linux/repro.cfg` | Linux syz-manager/syz-crush config **template**; `__WORKDIR__` / `__KERNEL__` / `__TRIXIE__` / `__SYZKALLER__` are placeholders to resolve into a working copy. |
 | `config/freebsd/repro.cfg` | FreeBSD syz-manager/syz-crush config **template**; `__WORKDIR__` / `__KERNEL_OBJ__` / `__KERNEL_SRC__` / `__IMAGE__` / `__SSHKEY__` / `__SYZKALLER__` are placeholders to resolve into a working copy. |
 | `config/freebsd/freebsd.config` | Default FreeBSD kernel config (`COVERAGE`, `KCOV`, `KASAN`, `DIAGNOSTIC`, `TCPHPTS`, `RATELIMIT`). |
@@ -58,6 +60,18 @@ the trees under test.
   analysis, recipients, and embedded diff) and `linux-patch` (patch base, build, validation, and
   export) based on Linux mainline (`kernel/linux`), mentioning the `for-next`/`dev` branch only in
   `report.eml`'s opening paragraph when it is ahead of mainline and verified to reproduce.
+- **Follow Upstream-First, security embargo, and zero-modification Kleaf rules for Android (`android`)**:
+  Before drafting an Android bug report (`/android-bug-report`) or patch (`/android-patch`),
+  triage security sensitivity first (route unprivileged memory corruption, LPE, or info leaks
+  privately to Google Bug Hunters Android VRP — never public Buganizer, LKML, or Gerrit).
+  For non-security defects, inspect `git -C .workdir/kernel/android/common log` to separate
+  upstream Linux code (verify against `.workdir/kernel/linux` and its `MAINTAINERS` `T:` branch
+  and report/patch upstream first) from Android-exclusive (`ANDROID:`) code (verify on latest
+  `android-mainline` in `.workdir/worktrees/android-mainline`).  Build and reproduce on
+  unmodified `common/` (zero `-dirty` suffix) via `./bin/kia android build` (default `server`
+  profile targeting `//common-modules/virtual-device:server_<arch>_dist`), `./bin/kia android
+  qemu`, `./bin/kia android exec [-module <name>.ko]`, and `./bin/kia android symbolize`
+  (stripping `proc/self/cwd/common/` Kleaf sandbox prefixes).
 - Do not modify or delete VM images, SSH keys, saved crash artifacts, or exported
   patches unless asked. They are untracked and there is no second copy. For FreeBSD
   testing, prefer installing kernels into a copy-on-write QCOW2 overlay via
@@ -75,6 +89,17 @@ the trees under test.
   message, please in a way that even a fool could understand.
 
 ## Build and run
+
+```bash
+# Unified kia CLI (`make kia` builds `./bin/kia`, invoking `kia <os> <action>`)
+# Android (ACK / GKI, zero-modification `server` profile by default)
+./bin/kia android doctor               # check host tools, Kleaf bazel, images, and syzkaller
+./bin/kia android build                # Kleaf build //common-modules/virtual-device:server_<arch>_dist
+./bin/kia android qemu                 # boot bzImage/Image with virtio + 8250.nr_uarts=4 over Debian rootfs
+./bin/kia android exec [-module x.ko]  # run C/ELF/.syz via SSH (or pass -adb <serial> for Cuttlefish/device)
+./bin/kia android symbolize            # symbolize kernel.log and strip proc/self/cwd/common/ Kleaf paths
+./bin/kia android crush -config <cfg>  # validate config and run syz-crush
+```
 
 ```bash
 # Linux
@@ -254,6 +279,14 @@ Before trusting a `syz-crush` result, check the manager config:
   and validate every patch on Linux mainline (`kernel/linux`), run `scripts/checkpatch.pl --strict`
   from inside `kernel/linux` before handing it over, and export each revision as
   `vN-0001-<subject>.patch` (keeping older ones).
+- **Android**: enforce Upstream-First (fix upstream Linux core bugs via `/linux-patch`
+  first and backport with `UPSTREAM:`/`FROMGIT:`/`FROMLIST:`/`BACKPORT:`; fix
+  Android-exclusive code on `android-mainline` with `ANDROID: <subsys>:` prefix), keep
+  `common/` free of local fuzzing/config edits, check `common/scripts/checkpatch.pl --strict`
+  (plus `rustfmt` for `rust/kernel/`), preserve GKI KMI/ABI on frozen release branches,
+  validate via `./bin/kia android build` and `./bin/kia android qemu` + `./bin/kia android
+  exec` (or `./bin/kia android crush`), include AOSP Gerrit trailers (`Bug:`, `Fixes:`,
+  `Test:`, `Change-Id:`, `Signed-off-by:`), and export `vN-0001-<subject>.patch`.
 - **FreeBSD**: follow FreeBSD `style(9)` (tabs, indentation, declarations at block top,
   no C++ comments in C files) and FreeBSD Phabricator / Bugzilla / commit-message
   conventions (`Fixes:`, `MFC after:`, `Reported by:`, `Reviewed by:`).
