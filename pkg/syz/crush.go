@@ -18,6 +18,7 @@ var placeholderRe = regexp.MustCompile(`__[A-Z0-9_]+__`)
 // fields inspected by kia before invoking syz-crush.
 type CrushConfig struct {
 	Target    string `json:"target"`
+	Type      string `json:"type"`
 	Workdir   string `json:"workdir"`
 	KernelObj string `json:"kernel_obj"`
 	KernelSrc string `json:"kernel_src"`
@@ -25,10 +26,12 @@ type CrushConfig struct {
 	SSHKey    string `json:"sshkey"`
 	Syzkaller string `json:"syzkaller"`
 	VM        struct {
-		Kernel   string `json:"kernel"`
-		Initrd   string `json:"initrd"`
-		Rootfs   string `json:"rootfs"`
-		QEMUArgs string `json:"qemu_args"`
+		Kernel   string            `json:"kernel"`
+		Initrd   string            `json:"initrd"`
+		Rootfs   string            `json:"rootfs"`
+		QEMUArgs string            `json:"qemu_args"`
+		Adb      string            `json:"adb"`
+		Devices  []json.RawMessage `json:"devices"`
 	} `json:"vm"`
 }
 
@@ -76,12 +79,19 @@ func ValidateCrushConfig(cfg *CrushConfig, cfgPath string) error {
 		{"vm.initrd", cfg.VM.Initrd},
 		{"vm.rootfs", cfg.VM.Rootfs},
 		{"vm.qemu_args", cfg.VM.QEMUArgs},
+		{"vm.adb", cfg.VM.Adb},
 	}
 
 	var unreplaced []string
 	for _, f := range fields {
 		if m := placeholderRe.FindString(f.val); m != "" {
 			unreplaced = append(unreplaced, fmt.Sprintf("%s=%q", f.name, f.val))
+		}
+	}
+	for i, dev := range cfg.VM.Devices {
+		raw := strings.TrimSpace(string(dev))
+		if m := placeholderRe.FindString(raw); m != "" {
+			unreplaced = append(unreplaced, fmt.Sprintf("vm.devices[%d]=%s", i, raw))
 		}
 	}
 	if len(unreplaced) > 0 {
@@ -175,12 +185,13 @@ func RunCrush(ctx context.Context, r *proc.Runner, opts CrushOpts, sampleConfigH
 		if err != nil {
 			return err
 		}
-		if opts.HostFuzzer || targetOS == "fuchsia" || targetOS == "blueos" {
-			if _, err := EnsureTargetExecprog(ctx, r, syzDir, targetOS, targetArch, opts.Jobs, opts.TargetBuild); err != nil {
+		resolvedOS := ResolveTargetOS(syzDir, targetOS)
+		if opts.HostFuzzer || resolvedOS == "fuchsia" || resolvedOS == "blueos" {
+			if _, err := EnsureTargetExecprog(ctx, r, syzDir, resolvedOS, targetArch, opts.Jobs, opts.TargetBuild); err != nil {
 				return err
 			}
 		} else {
-			if _, _, err := EnsureTargetBinaries(ctx, r, syzDir, targetOS, targetArch, opts.Jobs, opts.TargetBuild); err != nil {
+			if _, _, err := EnsureTargetBinaries(ctx, r, syzDir, resolvedOS, targetArch, opts.Jobs, opts.TargetBuild); err != nil {
 				return err
 			}
 		}

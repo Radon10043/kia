@@ -164,3 +164,40 @@ func TestValidateCrushConfigInitrdAndHostFuzzer(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, blueosExecprog, gotBlueOS)
 }
+
+func TestValidateCrushConfigAdbPlaceholdersAndAndroidTargetOS(t *testing.T) {
+	tmp := t.TempDir()
+	cfgPath := filepath.Join(tmp, "adb.cfg")
+	require.NoError(t, os.WriteFile(cfgPath, []byte(`{
+  "target": "android/arm64",
+  "type": "adb",
+  "workdir": "`+tmp+`/work",
+  "syzkaller": "`+tmp+`/syz",
+  "vm": {
+    "adb": "__ADB_BIN__",
+    "devices": [{"serial": "__ADB_SERIAL__"}]
+  }
+}`), 0o644))
+
+	cfg, err := LoadCrushConfig(cfgPath)
+	require.NoError(t, err)
+	err = ValidateCrushConfig(cfg, cfgPath)
+	require.Error(t, err)
+	require.Equal(t, proc.ExitUsage, proc.ExitCode(err))
+	require.Contains(t, err.Error(), "vm.adb")
+	require.Contains(t, err.Error(), "vm.devices[0]")
+
+	// Upstream syzkaller (without sys/android) maps android -> linux.
+	upstreamSyz := filepath.Join(tmp, "syz-upstream")
+	require.NoError(t, os.MkdirAll(filepath.Join(upstreamSyz, "sys", "targets"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(upstreamSyz, "sys", "targets", "targets.go"), []byte(`package targets
+const Linux = "linux"
+`), 0o644))
+	require.Equal(t, "linux", ResolveTargetOS(upstreamSyz, "android"))
+	require.Equal(t, "linux", ResolveTargetOS(upstreamSyz, "linux"))
+
+	// Custom syzkaller fork with sys/android retains android.
+	forkSyz := filepath.Join(tmp, "syz-fork")
+	require.NoError(t, os.MkdirAll(filepath.Join(forkSyz, "sys", "android"), 0o755))
+	require.Equal(t, "android", ResolveTargetOS(forkSyz, "android"))
+}
