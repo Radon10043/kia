@@ -323,11 +323,12 @@ func uploadModulesSSH(ctx context.Context, client *kiassh.Client, modPaths []str
 func (t *Platform) execSSHBinary(ctx context.Context, rt *platform.Runtime, o *ExecOpts, filePath, keyPath string, modPaths, extra []string) error {
 	remoteCmd := "cd /tmp && " + buildInsmodPrefix("/tmp", modPaths) + "chmod +x ./repro.out && ./repro.out" + formatRemoteArgs(extra)
 	if rt.DryRun {
+		sshCfg := kiassh.Config{Host: o.Host, Port: o.SSHPort, User: "root", KeyPath: keyPath}
 		for _, mp := range modPaths {
-			fmt.Fprintf(rt.Stdout, "[dry-run] ssh upload %s -> root@%s:%d:/tmp/%s\n", mp, o.Host, o.SSHPort, filepath.Base(mp))
+			fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatUploadCommand(sshCfg, mp, "/tmp/"+filepath.Base(mp), 0o644))
 		}
-		fmt.Fprintf(rt.Stdout, "[dry-run] ssh upload %s -> root@%s:%d:/tmp/repro.out\n", filePath, o.Host, o.SSHPort)
-		fmt.Fprintf(rt.Stdout, "[dry-run] ssh root@%s:%d %s\n", o.Host, o.SSHPort, shellQuoteArg(remoteCmd))
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatUploadCommand(sshCfg, filePath, "/tmp/repro.out", 0o755))
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatExecCommand(sshCfg, remoteCmd))
 		return nil
 	}
 
@@ -389,11 +390,12 @@ func (t *Platform) execSSHC(ctx context.Context, rt *platform.Runtime, o *ExecOp
 
 		remoteCmd := "cd /tmp && " + buildInsmodPrefix("/tmp", modPaths) + "chmod +x ./repro.out && ./repro.out" + formatRemoteArgs(extra)
 		if rt.DryRun {
+			sshCfg := kiassh.Config{Host: o.Host, Port: o.SSHPort, User: "root", KeyPath: keyPath}
 			for _, mp := range modPaths {
-				fmt.Fprintf(rt.Stdout, "[dry-run] ssh upload %s -> root@%s:%d:/tmp/%s\n", mp, o.Host, o.SSHPort, filepath.Base(mp))
+				fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatUploadCommand(sshCfg, mp, "/tmp/"+filepath.Base(mp), 0o644))
 			}
-			fmt.Fprintf(rt.Stdout, "[dry-run] ssh upload %s -> root@%s:%d:/tmp/repro.out\n", tmpPath, o.Host, o.SSHPort)
-			fmt.Fprintf(rt.Stdout, "[dry-run] ssh root@%s:%d %s\n", o.Host, o.SSHPort, shellQuoteArg(remoteCmd))
+			fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatUploadCommand(sshCfg, tmpPath, "/tmp/repro.out", 0o755))
+			fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatExecCommand(sshCfg, remoteCmd))
 			return nil
 		}
 
@@ -422,11 +424,12 @@ func (t *Platform) execSSHC(ctx context.Context, rt *platform.Runtime, o *ExecOp
 		buildInsmodPrefix("/tmp", modPaths), joinShellQuoted(ccParts), formatRemoteArgs(extra))
 
 	if rt.DryRun {
+		sshCfg := kiassh.Config{Host: o.Host, Port: o.SSHPort, User: "root", KeyPath: keyPath}
 		for _, mp := range modPaths {
-			fmt.Fprintf(rt.Stdout, "[dry-run] ssh upload %s -> root@%s:%d:/tmp/%s\n", mp, o.Host, o.SSHPort, filepath.Base(mp))
+			fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatUploadCommand(sshCfg, mp, "/tmp/"+filepath.Base(mp), 0o644))
 		}
-		fmt.Fprintf(rt.Stdout, "[dry-run] ssh upload %s -> root@%s:%d:/tmp/repro.c\n", filePath, o.Host, o.SSHPort)
-		fmt.Fprintf(rt.Stdout, "[dry-run] ssh root@%s:%d %s\n", o.Host, o.SSHPort, shellQuoteArg(remoteCmd))
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatUploadCommand(sshCfg, filePath, "/tmp/repro.c", 0o644))
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatExecCommand(sshCfg, remoteCmd))
 		return nil
 	}
 
@@ -554,15 +557,16 @@ func (t *Platform) execSSHSyz(
 		buildInsmodPrefix("/tmp", modPaths), joinShellQuoted(flags))
 
 	if rt.DryRun {
+		sshCfg := kiassh.Config{Host: o.Host, Port: o.SSHPort, User: "root", KeyPath: keyPath}
 		for _, mp := range modPaths {
-			fmt.Fprintf(rt.Stdout, "[dry-run] ssh upload %s -> root@%s:%d:/tmp/%s\n", mp, o.Host, o.SSHPort, filepath.Base(mp))
+			fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatUploadCommand(sshCfg, mp, "/tmp/"+filepath.Base(mp), 0o644))
 		}
 		if !o.SkipUpload {
-			fmt.Fprintf(rt.Stdout, "[dry-run] ssh upload %s -> root@%s:%d:/tmp/syz-execprog\n", execprogPath, o.Host, o.SSHPort)
-			fmt.Fprintf(rt.Stdout, "[dry-run] ssh upload %s -> root@%s:%d:/tmp/syz-executor\n", executorPath, o.Host, o.SSHPort)
+			fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatUploadCommand(sshCfg, execprogPath, "/tmp/syz-execprog", 0o755))
+			fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatUploadCommand(sshCfg, executorPath, "/tmp/syz-executor", 0o755))
 		}
-		fmt.Fprintf(rt.Stdout, "[dry-run] ssh upload %s -> root@%s:%d:/tmp/repro.syz\n", filePath, o.Host, o.SSHPort)
-		fmt.Fprintf(rt.Stdout, "[dry-run] ssh root@%s:%d %s\n", o.Host, o.SSHPort, shellQuoteArg(remoteCmd))
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatUploadCommand(sshCfg, filePath, "/tmp/repro.syz", 0o644))
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatExecCommand(sshCfg, remoteCmd))
 		return nil
 	}
 

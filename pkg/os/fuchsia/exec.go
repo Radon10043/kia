@@ -200,8 +200,9 @@ func (t *Platform) execBinary(ctx context.Context, rt *platform.Runtime, o *Exec
 	// Fuchsia core images do not ship POSIX chmod; /tmp (memfs) permits direct execution.
 	remoteCmd := "/tmp/repro.out" + formatRemoteArgs(extra)
 	if rt.DryRun {
-		fmt.Fprintf(rt.Stdout, "[dry-run] ssh upload %s -> %s@%s:%d:/tmp/repro.out\n", filePath, o.User, o.Host, o.SSHPort)
-		fmt.Fprintf(rt.Stdout, "[dry-run] ssh %s@%s:%d %s\n", o.User, o.Host, o.SSHPort, shellQuoteArg(remoteCmd))
+		sshCfg := kiassh.Config{Host: o.Host, Port: o.SSHPort, User: o.User, KeyPath: keyPath}
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatUploadCommand(sshCfg, filePath, "/tmp/repro.out", 0))
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatExecCommand(sshCfg, remoteCmd))
 		return nil
 	}
 
@@ -396,7 +397,8 @@ func (t *Platform) execSyz(
 		}
 		guestExec = "/tmp/syz-executor"
 		if rt.DryRun {
-			fmt.Fprintf(rt.Stdout, "[dry-run] ssh upload %s -> %s@%s:%d:/tmp/syz-executor\n", o.UploadExec, o.User, o.Host, o.SSHPort)
+			sshCfg := kiassh.Config{Host: o.Host, Port: o.SSHPort, User: o.User, KeyPath: keyPath}
+			fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatUploadCommand(sshCfg, o.UploadExec, "/tmp/syz-executor", 0))
 		} else {
 			client, err := dialFuchsiaSSH(ctx, o.Host, o.SSHPort, o.User, keyPath)
 			if err != nil {

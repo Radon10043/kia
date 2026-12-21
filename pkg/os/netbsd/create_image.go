@@ -225,7 +225,8 @@ func (t *Platform) runCreateImage(ctx context.Context, rt *platform.Runtime, o *
 		fmt.Fprintf(rt.Stdout, "[dry-run] (serial console install: GPT wd0, newfs -O 2, extract %d sets, installboot com0, rc.conf, sshd, sysctl.conf, /fastboot)\n", len(netbsdSets))
 		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", proc.FormatCommand("qemu-system-x86_64", verifyVMArgs))
 		if kernelAbs != "" {
-			fmt.Fprintf(rt.Stdout, "[dry-run] ssh upload %s -> /netbsd.new and reboot to verify\n", kernelAbs)
+			sshCfg := kiassh.Config{Host: "127.0.0.1", Port: o.SSHPort, User: "root", KeyPath: keyPath}
+			fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatUploadCommand(sshCfg, kernelAbs, "/netbsd.new", 0o644))
 		}
 		fmt.Fprintf(rt.Stdout, "[dry-run] mv %s %s\n", tmpImage, imagePath)
 		return nil

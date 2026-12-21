@@ -394,3 +394,52 @@ func shellQuote(s string) string {
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
+
+func shellQuoteCompact(s string) string {
+	if s == "" {
+		return "''"
+	}
+	for _, r := range s {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') ||
+			strings.ContainsRune("._/-:=@,+", r)) {
+			return shellQuote(s)
+		}
+	}
+	return s
+}
+
+// FormatPrefix builds a directly runnable OpenSSH command prefix matching cfg.
+func FormatPrefix(cfg Config) string {
+	cfg = cfg.normalized()
+	parts := []string{"ssh"}
+	if cfg.KeyPath != "" {
+		parts = append(parts, "-i", shellQuoteCompact(cfg.KeyPath))
+	}
+	if cfg.Port > 0 {
+		parts = append(parts, "-p", strconv.Itoa(cfg.Port))
+	}
+	parts = append(parts,
+		"-o", "StrictHostKeyChecking=no",
+		"-o", "UserKnownHostsFile=/dev/null",
+		shellQuoteCompact(cfg.User+"@"+cfg.Host),
+	)
+	return strings.Join(parts, " ")
+}
+
+// FormatExecCommand returns a directly runnable shell command executing
+// remoteCmd on cfg over OpenSSH.
+func FormatExecCommand(cfg Config, remoteCmd string) string {
+	return FormatPrefix(cfg) + " " + shellQuote(remoteCmd)
+}
+
+// FormatUploadCommand returns a directly runnable shell command uploading
+// localPath to remotePath over OpenSSH, matching Client.UploadFile semantics
+// (streaming via `cat > <remotePath>` and optional `chmod`).
+func FormatUploadCommand(cfg Config, localPath, remotePath string, mode os.FileMode) string {
+	qRemote := shellQuoteCompact(remotePath)
+	cmd := fmt.Sprintf("cat > %s", qRemote)
+	if mode != 0 {
+		cmd = fmt.Sprintf("cat > %s && chmod %04o %s", qRemote, mode.Perm(), qRemote)
+	}
+	return fmt.Sprintf("%s %s < %s", FormatPrefix(cfg), shellQuote(cmd), shellQuoteCompact(localPath))
+}

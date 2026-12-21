@@ -202,7 +202,7 @@ func (t *Platform) runCreateImage(ctx context.Context, rt *platform.Runtime, o *
 	}
 
 	if rt.DryRun {
-		fmt.Fprintf(rt.Stdout, "[dry-run] xz-decompress %s -> %s\n", xzPath, tmpImage)
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s > %s\n", proc.FormatCommand("xz", []string{"-dc", xzPath}), shellQuoteArg(tmpImage))
 	} else {
 		fmt.Fprintf(rt.Stdout, "[create-image] extracting %s -> %s...\n", xzPath, tmpImage)
 		if err := extractXZFile(xzPath, tmpImage); err != nil {

@@ -175,3 +175,32 @@ func TestSSHWaitReadyDetectsEarlyVMExit(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "VM exited")
 }
+
+func TestFormatSSHCommandsRunnableShellSyntax(t *testing.T) {
+	cfg := Config{
+		Host:    "127.0.0.1",
+		Port:    28241,
+		User:    "root",
+		KeyPath: "/tmp/my key.id_rsa",
+	}
+
+	uploadWithMode := FormatUploadCommand(cfg, "/tmp/dir with space/incrementalfs.ko", "/tmp/incrementalfs.ko", 0o644)
+	require.Equal(t,
+		"ssh -i '/tmp/my key.id_rsa' -p 28241 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1 'cat > /tmp/incrementalfs.ko && chmod 0644 /tmp/incrementalfs.ko' < '/tmp/dir with space/incrementalfs.ko'",
+		uploadWithMode,
+	)
+
+	uploadNoChmod := FormatUploadCommand(cfg, "/tmp/repro.out", "/tmp/repro.out", 0)
+	require.Equal(t,
+		"ssh -i '/tmp/my key.id_rsa' -p 28241 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1 'cat > /tmp/repro.out' < /tmp/repro.out",
+		uploadNoChmod,
+	)
+
+	execCmd := FormatExecCommand(cfg, "cd /tmp && grep -qi 'File exists' err.log")
+	require.Contains(t, execCmd, "ssh -i '/tmp/my key.id_rsa' -p 28241 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1 ")
+
+	for _, shellCmd := range []string{uploadWithMode, uploadNoChmod, execCmd} {
+		out, err := exec.Command("sh", "-n", "-c", shellCmd).CombinedOutput()
+		require.NoError(t, err, "invalid shell syntax for %q: %s", shellCmd, string(out))
+	}
+}

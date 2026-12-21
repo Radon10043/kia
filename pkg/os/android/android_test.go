@@ -293,9 +293,11 @@ func TestAndroidExecDryRunSSHModulesAndADB(t *testing.T) {
 	}, &out, &errOut)
 	require.NoError(t, err)
 	got := out.String()
-	require.Contains(t, got, "incrementalfs.ko -> root@127.0.0.1:28241:/tmp/incrementalfs.ko")
+	require.Contains(t, got, "ssh -i "+filepath.Join(ws, ".workdir", "image", "debian", "trixie", "trixie.id_rsa")+" -p 28241 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1 'cat > /tmp/incrementalfs.ko && chmod 0644 /tmp/incrementalfs.ko' < ")
+	require.Contains(t, got, "incrementalfs.ko")
 	require.Contains(t, got, "insmod /tmp/incrementalfs.ko")
 	require.Contains(t, got, "gcc repro.c -O2 -pthread -static -o repro.out")
+	require.NotContains(t, got, "ssh upload ")
 
 	// SSH syz execution (upstream syzkaller resolves targetOS=linux).
 	reproSyz := filepath.Join(ws, ".workdir", "repro", "repro.syz")

@@ -220,10 +220,11 @@ func (t *Platform) runInstall(ctx context.Context, rt *platform.Runtime, o *Inst
 		"ls -lh /bsd && sync"
 
 	if rt.DryRun {
+		sshCfg := kiassh.Config{Host: "127.0.0.1", Port: sshPort, User: "root", KeyPath: keyAbs}
 		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", proc.FormatCommand("qemu-system-x86_64", vmArgs))
-		fmt.Fprintf(rt.Stdout, "[dry-run] upload %s -> root@127.0.0.1:%d:/bsd.new\n", bsdAbs, sshPort)
-		fmt.Fprintf(rt.Stdout, "[dry-run] ssh root@127.0.0.1:%d %s\n", sshPort, shellQuoteArg(installCmd))
-		fmt.Fprintf(rt.Stdout, "[dry-run] ssh root@127.0.0.1:%d '/sbin/shutdown -p now'\n", sshPort)
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatUploadCommand(sshCfg, bsdAbs, "/bsd.new", 0))
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatExecCommand(sshCfg, installCmd))
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatExecCommand(sshCfg, "/sbin/shutdown -p now"))
 		return nil
 	}
 

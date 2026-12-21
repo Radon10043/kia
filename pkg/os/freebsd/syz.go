@@ -133,11 +133,14 @@ func (t *Platform) BuildSyzTargetWithOpts(ctx context.Context, r *proc.Runner, o
 	buildScript := strings.Join(buildLines, "\n") + "\n"
 
 	if r != nil && r.DryRun {
+		sshCfg := kiassh.Config{Host: "127.0.0.1", Port: sshPort, User: "root", KeyPath: keyAbs}
+		uploadTarArgs := []string{"-C", syzAbs, "--format=ustar", "--exclude=./bin", "--exclude=./.git", "--exclude=./.descriptions", "-cf", "-", "."}
+		extractCmd := fmt.Sprintf("rm -rf %s && mkdir -p %s && tar -C %s -xf -", remoteDir, remoteDir, remoteDir)
+		downloadCmd := fmt.Sprintf("tar -C %s/bin -cf - %s", remoteDir, targetName)
 		fmt.Fprintf(r.Stdout, "[dry-run] %s\n", proc.FormatCommand("qemu-system-x86_64", vmArgs))
-		fmt.Fprintf(r.Stdout, "[dry-run] tar -C %s --format=ustar --exclude=./bin --exclude=./.git --exclude=./.descriptions -cf - . | ssh root@127.0.0.1:%d 'rm -rf %s && mkdir -p %s && tar -C %s -xf -'\n",
-			syzAbs, sshPort, remoteDir, remoteDir, remoteDir)
-		fmt.Fprintf(r.Stdout, "[dry-run] ssh root@127.0.0.1:%d 'gmake -j%d target REV=%s GITREVDATE=%s'\n", sshPort, o.Jobs, rev, date)
-		fmt.Fprintf(r.Stdout, "[dry-run] ssh root@127.0.0.1:%d 'tar -C %s/bin -cf - %s' | tar -C %s -xf -\n", sshPort, remoteDir, targetName, outAbs)
+		fmt.Fprintf(r.Stdout, "[dry-run] %s | %s\n", proc.FormatCommand("tar", uploadTarArgs), kiassh.FormatExecCommand(sshCfg, extractCmd))
+		fmt.Fprintf(r.Stdout, "[dry-run] %s\n", kiassh.FormatExecCommand(sshCfg, strings.Join(buildLines, "; ")))
+		fmt.Fprintf(r.Stdout, "[dry-run] %s | %s\n", kiassh.FormatExecCommand(sshCfg, downloadCmd), proc.FormatCommand("tar", []string{"-C", outAbs, "-xf", "-"}))
 		return nil
 	}
 

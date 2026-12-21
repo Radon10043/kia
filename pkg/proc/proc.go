@@ -405,17 +405,26 @@ func parseProcStat(stat string) (state byte, pgrp int, ok bool) {
 }
 
 func (r *Runner) printCommand(prefix string, spec CmdSpec) {
+	var cmdBuf strings.Builder
+	for i, kv := range spec.Env {
+		if i > 0 {
+			cmdBuf.WriteByte(' ')
+		}
+		cmdBuf.WriteString(formatEnvAssignment(kv))
+	}
+	if cmdBuf.Len() > 0 {
+		cmdBuf.WriteByte(' ')
+	}
+	cmdBuf.WriteString(FormatCommand(spec.Name, spec.Args))
+
 	var b strings.Builder
 	b.WriteString(prefix)
-	if spec.Dir != "" {
-		fmt.Fprintf(&b, " (cd %s)", shellQuote(spec.Dir))
-	}
-	for _, kv := range spec.Env {
-		b.WriteByte(' ')
-		b.WriteString(kv)
-	}
 	b.WriteByte(' ')
-	b.WriteString(FormatCommand(spec.Name, spec.Args))
+	if spec.Dir != "" {
+		fmt.Fprintf(&b, "(cd %s && %s)", shellQuote(spec.Dir), cmdBuf.String())
+	} else {
+		b.WriteString(cmdBuf.String())
+	}
 	if spec.LogFile != "" {
 		op := ">"
 		if spec.AppendLog {
@@ -429,6 +438,13 @@ func (r *Runner) printCommand(prefix string, spec CmdSpec) {
 		w = r.stdout()
 	}
 	_, _ = io.WriteString(w, b.String())
+}
+
+func formatEnvAssignment(kv string) string {
+	if idx := strings.IndexByte(kv, '='); idx > 0 {
+		return kv[:idx+1] + shellQuote(kv[idx+1:])
+	}
+	return shellQuote(kv)
 }
 
 // FormatCommand renders a command and arguments in copy-pasteable shell form.

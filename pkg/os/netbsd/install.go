@@ -246,10 +246,11 @@ func (t *Platform) runInstall(ctx context.Context, rt *platform.Runtime, o *Inst
 	remoteCmd := BuildInstallRemoteCmd(o.DDBOnPanic, o.NoSysctl)
 
 	if rt.DryRun {
+		sshCfg := kiassh.Config{Host: "127.0.0.1", Port: sshPort, User: "root", KeyPath: keyAbs}
 		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", proc.FormatCommand("qemu-system-x86_64", vmArgs))
-		fmt.Fprintf(rt.Stdout, "[dry-run] ssh upload %s -> root@127.0.0.1:%d:/netbsd.new\n", kernelAbs, sshPort)
-		fmt.Fprintf(rt.Stdout, "[dry-run] ssh root@127.0.0.1:%d %s\n", sshPort, shellQuoteArg(remoteCmd))
-		fmt.Fprintf(rt.Stdout, "[dry-run] ssh root@127.0.0.1:%d '/sbin/shutdown -p now'\n", sshPort)
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatUploadCommand(sshCfg, kernelAbs, "/netbsd.new", 0o644))
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatExecCommand(sshCfg, remoteCmd))
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatExecCommand(sshCfg, "/sbin/shutdown -p now"))
 		return nil
 	}
 

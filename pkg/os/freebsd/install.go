@@ -216,11 +216,12 @@ func (t *Platform) runInstall(ctx context.Context, rt *platform.Runtime, o *Inst
 		"tar --no-same-owner -C / -xf - && chown -R root:wheel /boot/kernel && (kldxref /boot/kernel || true) && sync"
 
 	if rt.DryRun {
+		sshCfg := kiassh.Config{Host: "127.0.0.1", Port: sshPort, User: "root", KeyPath: keyAbs}
+		tarArgs := append([]string{"-C", distAbs, "--format=ustar", "-cf", "-"}, relPaths...)
 		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", proc.FormatCommand("qemu-system-x86_64", vmArgs))
-		fmt.Fprintf(rt.Stdout, "[dry-run] ssh root@127.0.0.1:%d %s\n", sshPort, shellQuoteArg(prepCmd))
-		fmt.Fprintf(rt.Stdout, "[dry-run] tar -C %s --format=ustar -cf - %s | ssh root@127.0.0.1:%d %s\n",
-			distAbs, strings.Join(relPaths, " "), sshPort, shellQuoteArg(extractCmd))
-		fmt.Fprintf(rt.Stdout, "[dry-run] ssh root@127.0.0.1:%d '/sbin/shutdown -p now'\n", sshPort)
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatExecCommand(sshCfg, prepCmd))
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s | %s\n", proc.FormatCommand("tar", tarArgs), kiassh.FormatExecCommand(sshCfg, extractCmd))
+		fmt.Fprintf(rt.Stdout, "[dry-run] %s\n", kiassh.FormatExecCommand(sshCfg, "/sbin/shutdown -p now"))
 		return nil
 	}
 

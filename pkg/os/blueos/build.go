@@ -671,12 +671,13 @@ func (t *Platform) runBuild(ctx context.Context, rt *platform.Runtime, o *BuildO
 		if needsExecutor {
 			fmt.Fprintf(rt.Stdout, "[dry-run] cross-compile libblueos_executor.a from %s using %sg++\n", syzDir, cross)
 		}
+		cdCmd := proc.FormatCommand("cd", []string{srcAbs})
 		if !o.NoGnrtSync {
-			fmt.Fprintf(rt.Stdout, "[dry-run] (cd %s) env -u RUSTUP_TOOLCHAIN -u RUSTFLAGS -u RUSTC_BOOTSTRAP gnrt sync --all\n", srcAbs)
+			fmt.Fprintf(rt.Stdout, "[dry-run] (%s && env -u RUSTUP_TOOLCHAIN -u RUSTFLAGS -u RUSTC_BOOTSTRAP gnrt sync --all)\n", cdCmd)
 		}
-		fmt.Fprintf(rt.Stdout, "[dry-run] (cd %s) %s\n", srcAbs,
+		fmt.Fprintf(rt.Stdout, "[dry-run] (%s && %s)\n", cdCmd,
 			proc.FormatCommand("env", []string{"-u", "RUSTUP_TOOLCHAIN", "-u", "RUSTFLAGS", "-u", "RUSTC_BOOTSTRAP", "gn", "gen", gnOut, "--args=" + gnArgsStr}))
-		fmt.Fprintf(rt.Stdout, "[dry-run] (cd %s) %s\n", srcAbs,
+		fmt.Fprintf(rt.Stdout, "[dry-run] (%s && %s)\n", cdCmd,
 			proc.FormatCommand("env", append([]string{"-u", "RUSTUP_TOOLCHAIN", "-u", "RUSTFLAGS", "-u", "RUSTC_BOOTSTRAP", "ninja"}, ninjaArgs...)))
 		return nil
 	}

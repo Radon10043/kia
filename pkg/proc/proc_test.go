@@ -98,10 +98,10 @@ func TestRunnerDryRun(t *testing.T) {
 		Name:    "false",
 		Args:    []string{"--flag", "hello world"},
 		Dir:     "/tmp",
+		Env:     []string{"CC=ccache clang"},
 		LogFile: "/tmp/test.log",
 	})
 	require.NoError(t, err)
-	require.Contains(t, out.String(), "[dry-run]")
-	require.Contains(t, out.String(), "false --flag 'hello world'")
-	require.Contains(t, out.String(), "> /tmp/test.log")
+	got := out.String()
+	require.Equal(t, "[dry-run] (cd /tmp && CC='ccache clang' false --flag 'hello world') > /tmp/test.log\n", got)
 }
