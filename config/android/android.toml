@@ -11,10 +11,15 @@
 # - Strict pure GKI verification: set `profile = "gki"` (targets
 #   `//common-modules/virtual-device:virtual_device_<arch>_dist`) or
 #   `profile = "kernel"` (`//common:kernel_<arch>_dist`).
-# - Clean SCM version string (removes Kleaf's default `-maybe-dirty` suffix
-#   when capturing upstream bug-report logs): set `stamp = true` or pass `-stamp`.
-# - Kernel sanitizers: set `kasan = "generic"` (or `"sw_tags"` on arm64), or
-#   `kcsan = true`, or `debug = true`.
+# - Clean SCM version string (embeds exact git commit instead of Kleaf's
+#   `-maybe-dirty` suffix; enabled by default for clean bug-report logs):
+#   pass `-no-stamp` or set `stamp = false` to maximize Bazel cache reuse
+#   across commit switches during local iteration.
+# - Kernel sanitizers: `kasan = "generic"` is enabled by default for crash
+#   reproduction (`--kasan_generic`, outline instrumentation + stack checks +
+#   extra info with zero edits to `common/`); set `kasan = ""` or pass
+#   `-kasan none` to disable KASAN. Other options: `"sw_tags"` (arm64 only),
+#   `"default"`, `kcsan = true`, or `debug = true`.
 # - External Kconfig fragments (outside `common/` so `common/` stays clean):
 #   add Bazel labels to `defconfig_fragments = ["//path/to:fragment"]`.
 
@@ -22,9 +27,9 @@ profile = "server"
 arch = "x86_64"
 lto = "none"
 local = true
-stamp = false
+stamp = true
 notrim = true
-kasan = ""
+kasan = "generic"
 kcsan = false
 debug = false
 defconfig_fragments = []
