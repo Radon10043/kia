@@ -1,21 +1,21 @@
-# Android Bug Report: Optional Root-Cause Analysis and Android VRP Security Guide
+# Android Bug Report: Root-Cause Analysis, Possible Patch, and Android VRP Security Guide
 
-Load this reference from [SKILL.md](../SKILL.md) only when:
+Load this reference from [SKILL.md](../SKILL.md) when:
 
-- The reporter asks to include root-cause analysis (under `Additional
-  information:` or as a follow-up Buganizer comment), or
+- Writing the `Root cause analysis:` and `Possible patch:` sections of
+  `<issue-dir>/issue-report.md` (included by default unless the reporter asks
+  for a repro-only filing) or drafting a follow-up Buganizer RCA comment, or
 - Triage classifies the bug as a **security vulnerability** that must be filed
   privately via **Google Bug Hunters Android VRP**
   (`https://bughunters.google.com/report/vrp`, saved as
   `<issue-dir>/security-report.md`).
 
-## Writing the Root Cause (Optional for Initial Filing / Follow-Up RCA)
+## Writing the Root Cause (`Root cause analysis:`)
 
-By default, initial public `issue-report.md` filings leave `Additional
-information:` blank so the report stays focused on clean reproduction.  When
-root-cause analysis is requested or posted as a follow-up comment, verify every
-cited file path, line number, struct field, lock, and call chain directly
-against clean `common/` source before writing.
+Include `Root cause analysis:` in `issue-report.md` by default (omit only when
+the reporter explicitly asks for a repro-only report).  Verify every cited file
+path, line number, struct field, lock, and call chain directly against clean
+`common/` source before writing.
 
 Order the analysis **symptom -> cause -> impact**, describing **directly how
 the current kernel runs** (without padding prose with historical `Commit
@@ -60,13 +60,14 @@ unfamiliar with the file follow the story immediately.
   invalid values conceptually in the report unless a specific boundary (such as
   `PAGE_SIZE` or `u32` wrap) directly explains the crash.
 
-### Proposed Fix (Optional)
+### Possible Patch (`Possible patch:`)
 
-Include a short proposed fix section **only** when a concrete, narrow fix has
-been verified against clean `android-mainline` (`kia android build` +
+Include a `Possible patch:` section by default whenever a concrete, narrow fix
+has been verified against clean `android-mainline` (`kia android build` +
 reproducer verified clean via `android-patch`), or state honestly that it is
-unverified.  Take any diff hunk verbatim from `git -C "$COMMON_DIR" diff` and
-confirm `git -C "$COMMON_DIR" apply --check` passes.
+unverified (omit when the user requests a repro-only filing).  Take any diff
+hunk verbatim from `git -C "$COMMON_DIR" diff` and confirm `git -C
+"$COMMON_DIR" apply --check` passes.
 
 ---
 

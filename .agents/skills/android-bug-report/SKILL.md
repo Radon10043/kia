@@ -9,11 +9,13 @@ description: >-
   `ANDROID:` code vs. vendor modules), fuzzing-harness and local-fragment
   boundaries, and duplicate issues first, verifying reproduction on clean
   unmodified `common/` (`android-mainline`) via `kia android build` (default
-  zero-mod `server` profile), `kia android qemu` / `kia android exec` (SSH or
-  ADB/Cuttlefish), and `kia android symbolize` (stripping
-  `proc/self/cwd/common/` Kleaf paths), and optionally writing
-  symptom-to-cause-to-impact root-cause analysis so the resulting Buganizer ID
-  can populate `Bug: <id>` in android-patch.
+  zero-mod `server` profile with `--kasan_generic` and `--config=stamp`),
+  `kia android qemu` / `kia android exec` (SSH or ADB/Cuttlefish), and
+  `kia android symbolize` (stripping `proc/self/cwd/common/` Kleaf paths and
+  resolving GKI `.ko` modules), and writing concise numbered reproduction steps,
+  trimmed symbolized stack traces, symptom-to-cause-to-impact root-cause
+  analysis, and a verified possible patch so the resulting Buganizer ID can
+  populate `Bug: <id>` in android-patch.
 ---
 
 # Android Bug Report
@@ -35,10 +37,12 @@ The bug report and the AOSP Gerrit commit message serve two different readers:
   fix concisely against the current kernel — short verbatim code excerpts,
   exact offending fields/values when they carry the mechanism, and imperative
   fix summary.
-- The **initial public bug report** gives an Android kernel triager clean,
-  copy-pasteable reproduction steps on unmodified `android-mainline`, exact
-  `common` commit revisions, regression history, and a clean symbolized stack
-  trace without drowning them in speculative or unrequested prose.
+- The **public bug report** gives an Android kernel triager direct,
+  copy-pasteable reproduction commands on clean `android-mainline`, the exact
+  `common` commit, a clean symbolized stack trace, a concise
+  symptom-to-cause-to-impact root-cause analysis, and a verified possible patch
+  (omitting RCA/patch only when the user specifically wants a repro-only
+  filing).
 
 Save local drafts directly inside the target issue's working directory (for
 example, `.workdir/issues/android/analysis/<hash>/`, without overwriting
@@ -46,15 +50,16 @@ example, `.workdir/issues/android/analysis/<hash>/`, without overwriting
 
 - **Public Android Issue Tracker report (default)**:
   `<issue-dir>/issue-report.md` — clean Markdown with a top `Title` /
-  `Component` form-field block followed by concise environment metadata,
-  self-contained zero-modification Kleaf build and QEMU/ADB reproduction steps,
-  expected vs. actual behavior, git-log regression check, Google Drive link +
-  clean non-`-dirty` symbolized stack trace, and optional additional info left
-  blank by default.
-- **Optional root-cause analysis or private Android VRP security report**: Load
+  `Component` / `Template` / `Type` form-field block, a short opening paragraph
+  naming `android-mainline`, the `kernel/common` commit, and Android-exclusive
+  ownership, numbered copy-pasteable `Steps to reproduce:` (clean Kleaf
+  `tools/bazel run`, inline standalone `repro.c`, QEMU + SSH module `insmod` +
+  compile/run), Google Drive link + trimmed clean non-`-dirty` symbolized stack
+  trace, `Root cause analysis:`, and `Possible patch:`.
+- **Root-cause prose rules & private Android VRP security report**: Load
   [references/rca-and-security-guide.md](./references/rca-and-security-guide.md)
-  only when the reporter explicitly asks to include root-cause analysis / a
-  verified diff or when triage classifies the bug as a private security
+  when writing the `Root cause analysis:` / `Possible patch:` sections of
+  `issue-report.md` or when triage classifies the bug as a private security
   vulnerability (`<issue-dir>/security-report.md`).
 
 ## Triage Gates, Upstream-First Routing, and Channel Before Drafting
@@ -105,8 +110,11 @@ Check four Android kernel gates before drafting or sending any upstream report:
     official `linux_distro.fragment` onto `gki_defconfig`) with QEMU `virtio`
     and `net.ifnames=0 8250.nr_uarts=4 console=ttyS0`, loading modular GKI
     drivers (such as `incrementalfs.ko`) via `kia android exec -module
-    <name>.ko`.  Pass `-stamp` (`--config=stamp`) when capturing final report
-    logs so Kleaf embeds the exact git SCM version instead of `-maybe-dirty`.
+    <name>.ko`.  `kia android build` enables `-stamp` (`--config=stamp`) and
+    `-kasan generic` (`--kasan_generic`) by default so Kleaf embeds the exact
+    git SCM version instead of `-maybe-dirty` and archives matching unstripped
+    `*.ko` modules into `<dist>/modules/` (pass `-kasan none` when verifying
+    without KASAN).
   - Escalate to strict **`gki` profile**
     (`//common-modules/virtual-device:virtual_device_<arch>_dist` + lightweight
     BusyBox initramfs via `kia android create-image -mode initramfs`) or
@@ -155,9 +163,9 @@ source-checked versus runtime-executed).
 Verify locally on a clean unmodified checkout via `kia`:
 
 ```bash
-# Clean zero-modification server-profile Kleaf build (pass -stamp for clean
-# non-`-maybe-dirty` kernel version strings in upstream report logs):
-./bin/kia android build -sourcedir "$ANDROID_SRC" -profile server -stamp
+# Clean zero-modification server-profile Kleaf build (defaults to --config=stamp
+# and --kasan_generic, and archives matching *.ko into out/server_x86_64/dist/modules/):
+./bin/kia android build -sourcedir "$ANDROID_SRC"
 
 # Boot under QEMU with virtio storage/net and 8250.nr_uarts=4 serial console:
 ./bin/kia android qemu -sourcedir "$ANDROID_SRC" -log "$ISSUE_DIR/kernel.log"
@@ -185,27 +193,71 @@ Act strictly on the result:
 
 Populate every factual field directly from live workspace inspection:
 
-- **Form header block (`Title` and `Component`)**:
-  - Place a concise `---` block at the top of `issue-report.md` with `Title:`
-    and `Component:` ready to paste into `https://issuetracker.google.com`
-    (the Description body starts below `---`).
+- **Form header block (`Title`, `Component`, `Template`, `Type`)**:
+  - Place a concise `---` block at the top of `issue-report.md` with `Title:`,
+    `Component: Android Public Tracker > Treble > GKI` (component ID `1124381`),
+    `Template: GKI FEATURE/FIX REQUEST` (not `RESPIN REQUEST`, which is only
+    for frozen-branch respins), and `Type: Bug` ready to paste into
+    `https://issuetracker.google.com/issues/new?component=1124381` (the
+    Description body starts below `---`).
+  - Public external accounts on `Android Public Tracker` do not have editable
+    `Priority` or `Severity` controls even though the `GKI FEATURE/FIX REQUEST`
+    boilerplate mentions them; do **not** self-assign `Priority` or `Severity`
+    in the description prose — let triagers set them from the concrete crash
+    impact and privilege boundary stated in the report.
   - Use a clear `[kernel][<subsys>] <failure class> in <symbol>` title — for
     example `[kernel][incfs] KASAN: slab-out-of-bounds Read in ...` or
     `[kernel][wrapfd] WARNING in ...` — with no host paths leaked.
-- **Repository revisions and regression check (`git log` / `git blame`)**:
-  - Record the exact ACK branch (e.g., `android-mainline`, `android16-6.12`)
-    and `common` commit (`git -C "$COMMON_DIR" rev-parse --short=12 HEAD`),
-    confirming `git -C "$COMMON_DIR" status --porcelain` is empty.
-  - Inspect `git log` / `git blame` on the faulting lines so genuine
-    regressions cite the exact introducing commit `<sha12> ("subject")` (and
-    its Gerrit `Change-Id` if present) instead of guessing `"No"`.
-- **Symbolized crash excerpt and Kleaf path normalization**:
+- **Repository revision and Upstream-First ownership**:
+  - Record the exact ACK branch (`android-mainline`, or active GKI release
+    branch if applicable) and `common` short commit (`git -C "$COMMON_DIR"
+    rev-parse --short=12 HEAD`), confirming `git -C "$COMMON_DIR" status
+    --porcelain` is empty.
+  - State plainly in the opening paragraph that the affected subsystem is
+    Android-exclusive (or introduced by an `ANDROID:` commit).
+  - Do **not** add boilerplate `Host environment:`, `Target environment:`,
+    `Expected results:`, `What happened instead:`, or `Regression check:`
+    sections to `issue-report.md` unless specifically requested — keep the
+    prose concise and direct (`git log` / `git blame` regression checks still
+    populate `Fixes:` in `android-patch`).
+- **Clean, portable reproduction commands (no host-specific paths)**:
+  - Keep `1. Build GKI with Kleaf` to the minimal standard `tools/bazel run`
+    command under `cd $WORKDIR/kernel/android`.  **Strip host-only build
+    details**: do not include `--output_user_root=.../.bazel_cache`, and do not
+    include `llvm-objcopy --decompress-debug-sections ... vmlinux.uncompressed`
+    (which pins a host `clang-rXXXXXX` path and is only needed for local
+    symbolization, not reproduction).
+  - Write `3. Reproduce the issue` as directly copy-pasteable `qemu-system-*`
+    and `ssh` shell commands using `$WORKDIR` rather than `kia` wrapper calls
+    so any upstream engineer can run them verbatim.
+  - Whenever a loadable GKI `.ko` module is needed, **upload and `insmod` it in
+    the same step** (`cat > /tmp/<mod>.ko && chmod 0644 /tmp/<mod>.ko && insmod
+    /tmp/<mod>.ko`) and point the input redirection at Kleaf's portable symlink
+    path `$WORKDIR/kernel/android/bazel-bin/common-modules/virtual-device/server_<arch>/<mod>.ko`
+    — **never** hardcode a host-specific `.bazel_cache/<md5>/execroot/_main/bazel-out/...`
+    path, and do not reference `kia`-only `dist/modules/` paths in raw
+    `tools/bazel` instructions.
+  - Because the exact `tools/bazel run ...` command in Step 1 fully determines
+    the Kconfig, uploading `.config` to Google Drive is optional (uploading the
+    console log and reproducers is sufficient).
+  - **Byte-for-byte reproducer parity**: The standalone reproducer embedded in
+    Step 2 (`repro.c`, or `repro.syz` when a syzkaller program is used) **must
+    be byte-for-byte identical** to `<issue-dir>/repro.c` (or
+    `<issue-dir>/repro.syz`).  Keep `<issue-dir>/repro.c` / `repro.syz` clean
+    and concise (no internal `.workdir/...` paths or local `kia` tool comments)
+    so the exact same file can be pasted verbatim into `issue-report.md` and
+    uploaded directly to Google Drive.
+- **Symbolized crash excerpt and Kleaf log cleaning**:
   - Symbolize `kernel.log` against the matching unstripped `vmlinux` (or
     `vmlinux.uncompressed` generated by `kia android build` when DWARF sections
-    use ZSTD compression):
+    use ZSTD compression); `kia android symbolize` automatically stages
+    `<dist>/modules/*.ko` alongside `vmlinux` and handles root `syz-symbolize`
+    sandboxing so both core kernel and `[<module>]` frames resolve to exact
+    `file:line`:
 
 ```bash
-# Symbolize via syz-symbolize and strip Kleaf proc/self/cwd/common/ prefixes:
+# Symbolize via syz-symbolize (auto-stages vmlinux + *.ko) and strip Kleaf
+# proc/self/cwd/common/ prefixes:
 ./bin/kia android symbolize \
     -sourcedir "$ANDROID_SRC" \
     -log "$ISSUE_DIR/kernel.log" \
@@ -220,94 +272,139 @@ Populate every factual field directly from live workspace inspection:
 ```
 
   - Verify the crash header shows a clean kernel version string with **no
-    `-dirty` suffix** matching the reported `common` commit, and that all
-    `proc/self/cwd/common/` Bazel sandbox prefixes, ANSI escapes, `\r` bytes,
-    and host filesystem paths have been stripped.
-  - Trim noisy early boot / register / unrelated-task chatter while retaining
-    the exact banner (`BUG:`, `KASAN:`, `UBSAN:`, `WARNING:`, `Kernel panic`,
+    `-dirty` or `-maybe-dirty` suffix** matching the reported `common` commit,
+    that both core and loadable `[<module>]` frames show `file:line`
+    annotations, and that all `proc/self/cwd/common/` Bazel sandbox prefixes,
+    ANSI escapes, `\r` bytes, and host filesystem paths have been stripped.
+  - Trim noisy early boot / unrelated-task chatter while retaining the exact
+    banner (`BUG:`, `KASAN:`, `UBSAN:`, `WARNING:`, `Kernel panic`,
     `rust_panic`), causal call trace, and relevant lock/slab state, spot-checked
     against `$COMMON_DIR`.
-- **Trigger, privilege, and reproducibility**:
-  - State plainly which syscall/ioctl/device node triggers the defect, required
-    privilege or SELinux domain (`untrusted_app` vs. `shell` vs. `root` /
-    `CAP_SYS_ADMIN`), any required GKI `.ko` module (e.g., `incrementalfs.ko`),
-    and observed reproducibility rate (`5/5` deterministic vs. racy `~2/10`).
+  - **Trim trailing `syz-symbolize` artifacts**: inspect the end of the
+    symbolized trace and strip any duplicate trailing `RIP:` / register dump
+    after `---[ end trace ... ]---` as well as any `Code disassembly (best
+    guess):` block (when a log contains an earlier `WARNING:` followed by an
+    `Oops`, `syz-symbolize` can attach a disassembly decoded from the earlier
+    `WARNING` under the later `Oops`).  End the code block cleanly at
+    `---[ end trace ... ]---`.
 
 ## Public Android Issue Tracker Report (`<issue-dir>/issue-report.md`)
 
 Use this skeleton for non-security Android kernel reports on
-`https://issuetracker.google.com` (the steps below use bullets to follow
-workspace doc rules; either bulleted or ordered steps work when pasting into
-Buganizer):
+`https://issuetracker.google.com`.  Keep the opening phrasing (`our modified
+syzkaller`), concise numbered steps, and directly copy-pasteable `tools/bazel`,
+`qemu-system-*`, and `ssh` commands.  Include `Root cause analysis:` and
+`Possible patch:` by default (omit them only when the reporter explicitly asks
+for a repro-only report):
 
 ````markdown
 ---
-Title: [kernel][<subsys>] <Failure class, e.g., KASAN: slab-out-of-bounds / WARNING> in <faulting symbol>
-Component: Android Public Tracker > Platform > Kernel
+Title: [kernel][<subsys>] <Failure class, e.g., WARNING / KASAN: ...> in <faulting symbol>
+Component: Android Public Tracker > Treble > GKI
+Template: GKI FEATURE/FIX REQUEST
+Type: Bug
 ---
 
-When fuzzing the Android Common Kernel with syzkaller, an issue was discovered
-and reproduced on clean `android-mainline` (`kernel/common` commit `<sha12>`).
-
-Host environment: Linux (`x86_64`)
-
-Target environment: QEMU (`server_x86_64_dist`, clean unmodified `common/`)
+When fuzzing the Android Common Kernel with our modified syzkaller, an issue was discovered in the <subsys> subsystem. The issue is reproduced on recent version (android-mainline, kernel/common commit <sha12>), and <subsys> subsystem is Android-exclusive.
 
 Steps to reproduce:
 
-- Build clean `android-mainline` with Kleaf (no modifications to `common/`):
+1. Build GKI with Kleaf
 
 ```bash
-cd "$ANDROID_KERNEL_ROOT"
-tools/bazel run --config=stamp --lto=none --notrim \
-  //common-modules/virtual-device:server_x86_64_dist
+cd $WORKDIR/kernel/android
+tools/bazel run \
+	--config=local \
+	--config=stamp \
+	--lto=none \
+	--notrim \
+	--kasan_generic //common-modules/virtual-device:server_x86_64_dist \
+	-- --destdir=$WORKDIR/kernel/android/out/server_x86_64/dist
 ```
 
-- Save the minimal standalone C reproducer to `repro.c` and compile statically:
+2. Save the C reproducer to repro.c
 
 ```c
 /* Minimal standalone C reproducer */
 ```
 
+3. Reproduce the issue
+
+Startup the qemu vm with GKI:
 ```bash
-gcc -O2 -pthread -static repro.c -o repro.out
+qemu-system-x86_64 \
+	-m 2048 \
+	-smp 2,sockets=2,cores=1,threads=1 \
+	-display none \
+	-serial stdio \
+	-no-reboot \
+	-device virtio-rng-pci \
+	-enable-kvm \
+	-cpu host,migratable=off \
+	-device virtio-net-pci,netdev=net0 \
+	-netdev user,id=net0,restrict=on,hostfwd=tcp:127.0.0.1:26376-:22 \
+	-drive file=$WORKDIR/image/debian/trixie/trixie.img,format=raw,if=none,id=hd0 \
+	-device virtio-blk-pci,drive=hd0 \
+	-snapshot \
+	-kernel $WORKDIR/kernel/android/out/server_x86_64/dist/bzImage \
+	-append 'root=/dev/vda net.ifnames=0 8250.nr_uarts=4 console=ttyS0 ftrace_dump_on_oops'
 ```
 
-- Boot the freshly built `out/server_x86_64/dist/bzImage` under QEMU with
-  `net.ifnames=0 8250.nr_uarts=4 console=ttyS0` (or via `./bin/kia android
-  qemu`), load any required GKI module (for example `insmod incrementalfs.ko`),
-  and run `./repro.out`.
+Load the <subsys> module (omit this block if the subsystem is built-in):
+```bash
+ssh \
+	-i $WORKDIR/image/debian/trixie/trixie.id_rsa \
+	-p 26376 \
+	-o StrictHostKeyChecking=no \
+	-o UserKnownHostsFile=/dev/null \
+	root@127.0.0.1 'cat > /tmp/<module>.ko && chmod 0644 /tmp/<module>.ko && insmod /tmp/<module>.ko' < $WORKDIR/kernel/android/bazel-bin/common-modules/virtual-device/server_x86_64/<module>.ko
+```
 
-Expected results: The syscall returns an error (`-EINVAL` / `-EPERM` / ...) or
-exits cleanly without triggering a kernel warning, KASAN splat, or panic.
+Send the reproducer to the vm, compile and run it:
+```bash
+ssh \
+	-i $WORKDIR/image/debian/trixie/trixie.id_rsa \
+	-p 26376 \
+	-o StrictHostKeyChecking=no \
+	-o UserKnownHostsFile=/dev/null \
+	root@127.0.0.1 'cat > /tmp/repro.c && chmod 0644 /tmp/repro.c' < repro.c
+ssh \
+	-i $WORKDIR/image/debian/trixie/trixie.id_rsa \
+	-p 26376 \
+	-o StrictHostKeyChecking=no \
+	-o UserKnownHostsFile=/dev/null \
+	root@127.0.0.1 'cd /tmp && gcc repro.c -O2 -pthread -static -o repro.out && chmod +x ./repro.out && ./repro.out'
+```
 
-What happened instead: <concise concrete failure, e.g., kernel triggers
-`WARNING` / `KASAN` at `<tree-relative-path>:<line>`>.
+After executing the reproducer, the kernel should report "<concrete crash banner(s)>".
 
-Regression check:
+The kernel console log and reproducers are available on [Google Drive](TODO-google-drive-folder-url). The symbolized stack trace is also shown below to help with analysis:
 
-<Verified via `git log` / `git blame`: either `Yes. Introduced by commit
-<sha12> ("<subject>").` or `No. Reproduces since <earliest verified point>.`>
-
-Logs and artifacts:
-
-The full kernel console log, Kleaf build config, and standalone reproducer are
-available on [Google Drive](TODO-google-drive-folder-url). To keep the report
-concise, only the trimmed symbolized stack trace is shown below:
-
-```text
+```
 <trimmed, clean non-`-dirty`, ANSI-free symbolized crash dump with
- proc/self/cwd/common/ prefixes removed>
+ proc/self/cwd/common/ prefixes removed and trailing duplicate RIP /
+ mismatched `Code disassembly (best guess):` blocks removed>
 ```
 
-Additional information:
+Root cause analysis:
+
+<Symptom -> cause -> impact prose following references/rca-and-security-guide.md:
+ describe how the current kernel runs directly, <=5 wrapped lines per paragraph.>
+
+Possible patch:
+
+```diff
+<tab-preserved minimal git diff verified via `git apply --check` and
+ `android-patch` build + repro validation; omit if no verified fix yet>
+```
 ````
 
-## Optional Root-Cause Analysis and Private Android VRP Reports
+## Root-Cause Analysis, Possible Patch, and Private Android VRP Reports
 
-Leave `Additional information:` blank on initial public filings unless the
-reporter explicitly asks to include root-cause analysis or a verified diff.
-Load [references/rca-and-security-guide.md](./references/rca-and-security-guide.md)
+By default, include `Root cause analysis:` and (when a narrow fix has been
+verified) `Possible patch:` at the end of `issue-report.md` (omit them only
+when the reporter explicitly asks for a repro-only report).  Load
+[references/rca-and-security-guide.md](./references/rca-and-security-guide.md)
 for:
 
 - Symptom -> cause -> impact root-cause prose rules (describing how the current
@@ -319,9 +416,14 @@ for:
 
 ## Filing and Hand-Off to `android-patch`
 
-- **Public Android Issue Tracker (`https://issuetracker.google.com`)**:
-  - Paste `Title:` and `Component:` from the top block, and paste the
-    Description below `---`.
+- **Public Android Issue Tracker (`https://issuetracker.google.com/issues/new?component=1124381`)**:
+  - Confirm `Component:` is `Android Public Tracker > Treble > GKI` (component
+    ID `1124381`), select template `GKI FEATURE/FIX REQUEST` (not `RESPIN
+    REQUEST`), set `Type:` to `Bug`, paste `Title:`, replace the boilerplate
+    template prompt in Description with the body below `---`, and fill any
+    inapplicable required custom fields (e.g., device/OEM/partner fields) with
+    `NA`.  Do not write manual `Priority` / `Severity` lines into the body when
+    those dropdowns are hidden for public accounts.
   - If sharing logs/reproducers via Google Drive, verify the folder is shared
     with **"Anyone with the link" (Viewer)**.
   - Record the assigned numeric Buganizer ID `<bug-id>` (`b/<bug-id>`) so
@@ -350,9 +452,19 @@ for:
   `.workdir/worktrees/android-mainline` and checked to confirm the bug is still
   unfixed (or the fixing commit was cited and reporting stopped).
 - Crash logs were symbolized via `kia android symbolize` against matching
-  unstripped `vmlinux`, stripped of `proc/self/cwd/common/` Kleaf sandbox
-  prefixes, ANSI escapes, `\r`, and host paths, and spot-checked against
-  `common/` source.
-- Regression status was verified with `git log` / `git blame`, Google Drive
-  link sharing (if used) is Viewer-accessible, and no Buganizer IDs, Gerrit
-  `Change-Id`s, SHAs, or URLs were invented.
+  unstripped `vmlinux` and `.ko` modules, stripped of `proc/self/cwd/common/`
+  Kleaf sandbox prefixes, ANSI escapes, `\r`, host paths, and any trailing
+  duplicate `RIP:` / mismatched `Code disassembly (best guess):` tail, and
+  spot-checked against `common/` source.
+- Reproduction commands are clean and portable: standard `tools/bazel run`
+  without `--output_user_root=.../.bazel_cache` or unused `llvm-objcopy`
+  steps, copy-pasteable `qemu-system-*` and `ssh` commands, and portable
+  `bazel-bin/common-modules/virtual-device/server_<arch>/<mod>.ko` module paths
+  paired with `insmod` (never host-specific `.bazel_cache/<hash>/...` paths).
+- Byte-for-byte reproducer parity: the code block in Step 2 matches
+  `<issue-dir>/repro.c` (or `<issue-dir>/repro.syz`) with an empty `diff`,
+  and neither contains local `.workdir/...` paths or `kia` tool references.
+- `Root cause analysis:` and verified `Possible patch:` sections are included
+  by default (or omitted only if the user requested a repro-only report),
+  Google Drive link sharing (if used) is Viewer-accessible, and no Buganizer
+  IDs, Gerrit `Change-Id`s, SHAs, or URLs were invented.
