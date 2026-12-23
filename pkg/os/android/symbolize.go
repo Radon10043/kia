@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 
 	"github.com/Radon10043/kia/pkg/platform"
 	"github.com/Radon10043/kia/pkg/proc"
@@ -116,7 +117,7 @@ func (t *Platform) runSymbolize(cmd *cobra.Command, rt *platform.Runtime, o *Sym
 	if objArg == "" && o.DistDir != "" {
 		objArg = o.DistDir
 	}
-	objAbs, vmlinuxPath, err := resolveAndroidObjDir(objArg, srcAbs, o.Profile, archInfo, tmpDir)
+	objAbs, vmlinuxPath, err := resolveAndroidObjDir(objArg, srcAbs, o.Profile, archInfo, tmpDir, rt.DryRun)
 	if err != nil {
 		return err
 	}
@@ -206,38 +207,40 @@ func (t *Platform) runSymbolize(cmd *cobra.Command, rt *platform.Runtime, o *Sym
 	return os.WriteFile(outLog, finalBytes, 0o644)
 }
 
-func resolveAndroidObjDir(objArg, srcAbs, profile string, arch ArchInfo, tmpDir string) (objDir, vmlinuxPath string, err error) {
+func resolveAndroidObjDir(objArg, srcAbs, profile string, arch ArchInfo, tmpDir string, dryRun bool) (objDir, vmlinuxPath string, err error) {
+	var baseDir, vmFile string
 	if objArg == "" {
-		distDir := ResolveDistDir(srcAbs, "", profile, arch)
-		vm := ResolveVmlinux(distDir, true)
-		return linkIfNonStandardVmlinux(distDir, vm, tmpDir)
-	}
-	st, err := os.Stat(objArg)
-	if err != nil {
-		return "", "", proc.UsageError("kernel obj path %q does not exist", objArg)
-	}
-	if st.IsDir() {
-		dirAbs, err := realPathAbs(objArg)
+		baseDir = ResolveDistDir(srcAbs, "", profile, arch)
+		vmFile = ResolveVmlinux(baseDir, true)
+	} else {
+		st, err := os.Stat(objArg)
 		if err != nil {
-			return "", "", err
+			return "", "", proc.UsageError("kernel obj path %q does not exist", objArg)
 		}
-		vm := ResolveVmlinux(dirAbs, true)
-		return linkIfNonStandardVmlinux(dirAbs, vm, tmpDir)
+		if st.IsDir() {
+			baseDir, err = realPathAbs(objArg)
+			if err != nil {
+				return "", "", err
+			}
+			vmFile = ResolveVmlinux(baseDir, true)
+		} else {
+			vmFile, err = realPathAbs(objArg)
+			if err != nil {
+				return "", "", err
+			}
+			baseDir = filepath.Dir(vmFile)
+		}
 	}
-	realFile, err := realPathAbs(objArg)
-	if err != nil {
-		return "", "", err
-	}
-	return linkIfNonStandardVmlinux(filepath.Dir(realFile), realFile, tmpDir)
-}
 
-func linkIfNonStandardVmlinux(dir, vmFile, tmpDir string) (string, string, error) {
-	if filepath.Base(vmFile) == "vmlinux" {
-		return dir, vmFile, nil
+	if dryRun || !isRegularFile(vmFile) {
+		return baseDir, vmFile, nil
 	}
-	if !isRegularFile(vmFile) {
-		return dir, vmFile, nil
+
+	koPaths := collectAndroidModuleObjects(baseDir, srcAbs, profile, arch)
+	if filepath.Base(vmFile) == "vmlinux" && len(koPaths) == 0 {
+		return baseDir, vmFile, nil
 	}
+
 	linkDir := filepath.Join(tmpDir, "obj")
 	if err := os.MkdirAll(linkDir, 0o755); err != nil {
 		return "", "", err
@@ -246,5 +249,72 @@ func linkIfNonStandardVmlinux(dir, vmFile, tmpDir string) (string, string, error
 	if err := os.Symlink(vmFile, linkPath); err != nil {
 		return "", "", err
 	}
+	for _, ko := range koPaths {
+		dst := filepath.Join(linkDir, filepath.Base(ko))
+		if _, err := os.Lstat(dst); err == nil {
+			continue
+		}
+		if err := os.Symlink(ko, dst); err != nil {
+			return "", "", err
+		}
+	}
 	return linkDir, linkPath, nil
+}
+
+// collectAndroidModuleObjects locates unstripped GKI .ko module binaries so
+// syz-symbolize resolves file:line annotations for loadable module frames
+// (e.g. [incrementalfs]) alongside vmlinux.
+func collectAndroidModuleObjects(baseDir, srcAbs, profile string, arch ArchInfo) []string {
+	var dirs []string
+	addDir := func(d string) {
+		if d != "" && isDir(d) && !containsPath(dirs, d) {
+			dirs = append(dirs, d)
+		}
+	}
+
+	// Explicit/dist objdir modules (including archived <dist>/modules/) take
+	// highest precedence over shared bazel-bin outputs.
+	if baseDir != "" {
+		addDir(filepath.Join(baseDir, "modules"))
+		addDir(baseDir)
+	}
+
+	if srcAbs != "" {
+		distDir := ResolveDistDir(srcAbs, "", profile, arch)
+		if distDir != "" {
+			addDir(filepath.Join(distDir, "modules"))
+			addDir(distDir)
+		}
+		for _, cand := range resolveProfileBazelModuleDirs(srcAbs, profile, arch) {
+			addDir(cand)
+		}
+	}
+
+	seen := make(map[string]struct{})
+	var mods []string
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".ko") {
+				continue
+			}
+			if _, dup := seen[e.Name()]; dup {
+				continue
+			}
+			cand := filepath.Join(dir, e.Name())
+			if !isRegularFile(cand) {
+				continue
+			}
+			abs, err := realPathAbs(cand)
+			if err != nil {
+				continue
+			}
+			seen[e.Name()] = struct{}{}
+			mods = append(mods, abs)
+		}
+	}
+	return mods
 }
