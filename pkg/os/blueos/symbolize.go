@@ -290,6 +290,7 @@ func (t *Platform) runSymbolize(cmd *cobra.Command, rt *platform.Runtime, o *Sym
 		if rerr := rt.Runner.Run(cmd.Context(), proc.CmdSpec{
 			Name:   symBin,
 			Args:   symbArgs,
+			Env:    syz.SymbolizeEnv(),
 			Stdout: &rawOutBuf,
 		}); rerr != nil {
 			rawOutBuf.Reset()

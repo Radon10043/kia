@@ -160,6 +160,7 @@ func (t *Platform) runSymbolize(cmd *cobra.Command, rt *platform.Runtime, o *Sym
 	outBytes, err := rt.Runner.Output(cmd.Context(), proc.CmdSpec{
 		Name: symBin,
 		Args: symbArgs,
+		Env:  syz.SymbolizeEnv(),
 	})
 	if err != nil {
 		return err
