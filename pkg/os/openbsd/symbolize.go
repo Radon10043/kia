@@ -247,6 +247,7 @@ func (t *Platform) runSymbolize(cmd *cobra.Command, rt *platform.Runtime, o *Sym
 	err = rt.Runner.Run(cmd.Context(), proc.CmdSpec{
 		Name:   symBin,
 		Args:   symbArgs,
+		Env:    syz.SymbolizeEnv(),
 		Stdout: &stdoutBuf,
 		Stderr: rt.Stderr,
 	})

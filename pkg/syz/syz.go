@@ -39,6 +39,19 @@ func StripCR(raw []byte) []byte {
 	return bytes.ReplaceAll(raw, []byte("\r"), nil)
 }
 
+// SymbolizeEnv returns extra environment variables needed when running
+// syz-symbolize. Under uid 0 (e.g. root inside a container), syz-symbolize's
+// bwrap sandbox around addr2line fails silently and omits file:line
+// annotations unless SYZ_DISABLE_SANDBOXING=yes is set.
+func SymbolizeEnv() []string {
+	if os.Geteuid() == 0 {
+		if _, ok := os.LookupEnv("SYZ_DISABLE_SANDBOXING"); !ok {
+			return []string{"SYZ_DISABLE_SANDBOXING=yes"}
+		}
+	}
+	return nil
+}
+
 // EnsureHostTool returns the executable path to <syzDir>/bin/<tool.Binary>,
 // lazily building it via `make -C <syzDir> generate <tool.MakeTarget>` when
 // missing.
