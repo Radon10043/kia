@@ -475,3 +475,59 @@ func copyFileBytes(src, dst string) error {
 	}
 	return out.Close()
 }
+
+// resolveProfileBazelModuleDirs returns bazel-bin directories holding
+// unstripped GKI .ko modules ordered by the active Kleaf build profile.
+func resolveProfileBazelModuleDirs(srcDir, profile string, arch ArchInfo) []string {
+	if srcDir == "" {
+		return nil
+	}
+	serverDir := filepath.Join(srcDir, "bazel-bin", "common-modules", "virtual-device", fmt.Sprintf("server_%s", arch.KleafArch))
+	vdevDir := filepath.Join(srcDir, "bazel-bin", "common-modules", "virtual-device", fmt.Sprintf("virtual_device_%s", arch.KleafArch))
+	kernelDir := filepath.Join(srcDir, "bazel-bin", "common", fmt.Sprintf("kernel_%s", arch.KleafArch))
+
+	var order []string
+	switch strings.ToLower(strings.TrimSpace(profile)) {
+	case "gki", "virtual-device", "virtual_device":
+		order = []string{vdevDir, serverDir, kernelDir}
+	case "kernel":
+		order = []string{kernelDir, serverDir, vdevDir}
+	default:
+		order = []string{serverDir, vdevDir, kernelDir}
+	}
+
+	var dirs []string
+	for _, d := range order {
+		if !containsPath(dirs, d) {
+			dirs = append(dirs, d)
+		}
+	}
+	return dirs
+}
+
+// resolveProfileDotConfig returns the resolved Kleaf .config file path under
+// bazel-bin for the given profile and architecture, or "" if not present.
+func resolveProfileDotConfig(srcDir, profile string, arch ArchInfo) string {
+	if srcDir == "" {
+		return ""
+	}
+	serverCfg := filepath.Join(srcDir, "bazel-bin", "common-modules", "virtual-device", fmt.Sprintf("server_%s_config", arch.KleafArch), "out_dir", ".config")
+	vdevCfg := filepath.Join(srcDir, "bazel-bin", "common-modules", "virtual-device", fmt.Sprintf("virtual_device_%s_config", arch.KleafArch), "out_dir", ".config")
+	kernelCfg := filepath.Join(srcDir, "bazel-bin", "common", fmt.Sprintf("kernel_%s_config", arch.KleafArch), "out_dir", ".config")
+
+	var order []string
+	switch strings.ToLower(strings.TrimSpace(profile)) {
+	case "gki", "virtual-device", "virtual_device":
+		order = []string{vdevCfg, serverCfg, kernelCfg}
+	case "kernel":
+		order = []string{kernelCfg, serverCfg, vdevCfg}
+	default:
+		order = []string{serverCfg, vdevCfg, kernelCfg}
+	}
+	for _, cand := range order {
+		if isRegularFile(cand) {
+			return cand
+		}
+	}
+	return ""
+}

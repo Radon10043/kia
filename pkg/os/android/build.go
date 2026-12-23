@@ -107,7 +107,7 @@ func (t *Platform) newBuildCommand(rt *platform.Runtime) *cobra.Command {
 	fs.BoolVar(&o.NoLocal, "no-local", false, "disable --config=local (force fully sandboxed Kleaf build)")
 	fs.BoolVar(&o.Stamp, "stamp", false, "pass --config=stamp to Kleaf to embed clean git SCM version (removes -maybe-dirty)")
 	fs.BoolVar(&o.NoStamp, "no-stamp", false, "disable --config=stamp even when enabled in TOML")
-	fs.StringVar(&o.KASAN, "kasan", "", "enable Kleaf KASAN mode: generic, sw_tags, or default")
+	fs.StringVar(&o.KASAN, "kasan", "", "enable Kleaf KASAN mode: generic (default), sw_tags, default, or none/off to disable")
 	fs.BoolVar(&o.KCSAN, "kcsan", false, "enable Kleaf --kcsan concurrency sanitizer")
 	fs.BoolVar(&o.Debug, "debug", false, "enable Kleaf --debug build mode")
 	fs.BoolVar(&o.NoTrim, "notrim", false, "pass --notrim to Kleaf (disables KMI symbol trimming)")
@@ -140,7 +140,9 @@ func ParseBuildConfig(cfgPath string) (*ParsedBuildConfig, error) {
 		Arch:            "x86_64",
 		LTO:             "none",
 		Local:           true,
+		Stamp:           true,
 		NoTrim:          true,
+		KASAN:           "generic",
 		DecompressDWARF: true,
 	}
 	if parsed.Profile != nil && strings.TrimSpace(*parsed.Profile) != "" {
@@ -162,7 +164,7 @@ func ParseBuildConfig(cfgPath string) (*ParsedBuildConfig, error) {
 		cfg.NoTrim = *parsed.NoTrim
 	}
 	if parsed.KASAN != nil {
-		cfg.KASAN = strings.ToLower(strings.TrimSpace(*parsed.KASAN))
+		cfg.KASAN = normalizeKASAN(*parsed.KASAN)
 	}
 	if parsed.KCSAN != nil {
 		cfg.KCSAN = *parsed.KCSAN
@@ -201,12 +203,20 @@ func validateLTO(lto string) error {
 	}
 }
 
+func normalizeKASAN(raw string) string {
+	v := strings.ToLower(strings.TrimSpace(raw))
+	if v == "none" || v == "off" {
+		return ""
+	}
+	return v
+}
+
 func validateKASAN(kasan string) error {
-	switch kasan {
+	switch normalizeKASAN(kasan) {
 	case "", "generic", "sw_tags", "default":
 		return nil
 	default:
-		return proc.UsageError("unsupported -kasan value %q (expected generic, sw_tags, or default)", kasan)
+		return proc.UsageError("unsupported -kasan value %q (expected generic, sw_tags, default, or none)", kasan)
 	}
 }
 
@@ -290,7 +300,9 @@ func (t *Platform) runBuild(cmd *cobra.Command, rt *platform.Runtime, o *BuildOp
 		Arch:            "x86_64",
 		LTO:             "none",
 		Local:           true,
+		Stamp:           true,
 		NoTrim:          true,
+		KASAN:           "generic",
 		DecompressDWARF: true,
 	}
 	if cfgPath != "" {
@@ -330,7 +342,7 @@ func (t *Platform) runBuild(cmd *cobra.Command, rt *platform.Runtime, o *BuildOp
 		cfg.NoTrim = false
 	}
 	if cmd.Flags().Changed("kasan") {
-		cfg.KASAN = strings.ToLower(strings.TrimSpace(o.KASAN))
+		cfg.KASAN = normalizeKASAN(o.KASAN)
 	}
 	if o.KCSAN {
 		cfg.KCSAN = true
@@ -479,8 +491,97 @@ func (t *Platform) runBuild(cmd *cobra.Command, rt *platform.Runtime, o *BuildOp
 	if !isRegularFile(kimgPath) {
 		return fmt.Errorf("build completed but expected kernel image %q is missing", kimgPath)
 	}
+
+	modDir, modCount, err := stageDistModules(srcAbs, distAbs, cfg.Profile, archInfo)
+	if err != nil {
+		fmt.Fprintf(rt.Stderr, "[build] warning: failed to archive .ko modules into %s: %v\n", filepath.Join(distAbs, "modules"), err)
+	}
+	dotCfgDst, dotCfgErr := stageDistDotConfig(srcAbs, distAbs, cfg.Profile, archInfo)
+	if dotCfgErr != nil {
+		fmt.Fprintf(rt.Stderr, "[build] warning: failed to copy resolved .config into %s: %v\n", distAbs, dotCfgErr)
+	}
+
 	fmt.Fprintf(rt.Stdout, "[build] dist:    %s\n", distAbs)
 	fmt.Fprintf(rt.Stdout, "[build] vmlinux: %s\n", vmlinuxPath)
 	fmt.Fprintf(rt.Stdout, "[build] image:   %s\n", kimgPath)
+	if modCount > 0 {
+		fmt.Fprintf(rt.Stdout, "[build] modules: %s (%d .ko)\n", modDir, modCount)
+	}
+	if dotCfgDst != "" {
+		fmt.Fprintf(rt.Stdout, "[build] config:  %s\n", dotCfgDst)
+	}
 	return nil
+}
+
+// stageDistModules copies matching unstripped .ko modules from the active
+// profile's bazel-bin directory into <distAbs>/modules/ so each dist directory
+// stays self-contained across builds with different configs/sanitizers.
+func stageDistModules(srcAbs, distAbs, profile string, arch ArchInfo) (string, int, error) {
+	var srcModDir string
+	for _, cand := range resolveProfileBazelModuleDirs(srcAbs, profile, arch) {
+		entries, err := os.ReadDir(cand)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".ko") {
+				srcModDir = cand
+				break
+			}
+		}
+		if srcModDir != "" {
+			break
+		}
+	}
+	if srcModDir == "" {
+		return "", 0, nil
+	}
+
+	dstModDir := filepath.Join(distAbs, "modules")
+	if err := os.MkdirAll(dstModDir, 0o755); err != nil {
+		return "", 0, err
+	}
+	// Remove stale .ko files from prior builds targeting the same dist dir.
+	if existing, err := os.ReadDir(dstModDir); err == nil {
+		for _, e := range existing {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".ko") {
+				_ = os.Remove(filepath.Join(dstModDir, e.Name()))
+			}
+		}
+	}
+
+	entries, err := os.ReadDir(srcModDir)
+	if err != nil {
+		return "", 0, err
+	}
+	copied := 0
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".ko") {
+			continue
+		}
+		src := filepath.Join(srcModDir, e.Name())
+		if !isRegularFile(src) {
+			continue
+		}
+		dst := filepath.Join(dstModDir, e.Name())
+		if err := copyFileBytes(src, dst); err != nil {
+			return "", copied, err
+		}
+		copied++
+	}
+	return dstModDir, copied, nil
+}
+
+// stageDistDotConfig copies the resolved Kleaf .config for the active profile
+// into <distAbs>/kernel_<arch>_dot_config when available.
+func stageDistDotConfig(srcAbs, distAbs, profile string, arch ArchInfo) (string, error) {
+	src := resolveProfileDotConfig(srcAbs, profile, arch)
+	if src == "" {
+		return "", nil
+	}
+	dst := filepath.Join(distAbs, fmt.Sprintf("kernel_%s_dot_config", arch.KleafArch))
+	if err := copyFileBytes(src, dst); err != nil {
+		return "", err
+	}
+	return dst, nil
 }

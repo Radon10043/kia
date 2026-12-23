@@ -222,18 +222,20 @@ func resolveModulePaths(o *ExecOpts, paths platform.Paths, arch ArchInfo) ([]str
 	}
 	modDir := ResolveDistDir(srcDir, o.ModulesDir, o.Profile, arch)
 
-	searchDirs := []string{modDir}
-	if srcDir != "" {
-		for _, rel := range []string{
-			filepath.Join("bazel-bin", "common-modules", "virtual-device", fmt.Sprintf("server_%s", arch.KleafArch)),
-			filepath.Join("bazel-bin", "common-modules", "virtual-device", fmt.Sprintf("virtual_device_%s", arch.KleafArch)),
-			filepath.Join("bazel-bin", "common", fmt.Sprintf("kernel_%s", arch.KleafArch)),
-		} {
-			cand := filepath.Join(srcDir, rel)
-			if !containsPath(searchDirs, cand) {
-				searchDirs = append(searchDirs, cand)
-			}
+	var searchDirs []string
+	addSearchDir := func(d string) {
+		if d != "" && !containsPath(searchDirs, d) {
+			searchDirs = append(searchDirs, d)
 		}
+	}
+	// Prefer modules archived alongside the active dist directory so switching
+	// between multiple -dist builds never picks up stale bazel-bin modules.
+	if modDir != "" {
+		addSearchDir(filepath.Join(modDir, "modules"))
+		addSearchDir(modDir)
+	}
+	for _, cand := range resolveProfileBazelModuleDirs(srcDir, o.Profile, arch) {
+		addSearchDir(cand)
 	}
 
 	resolved := make([]string, 0, len(o.Modules))

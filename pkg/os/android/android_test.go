@@ -28,9 +28,9 @@ func setupFakeWorkspace(t *testing.T) string {
 arch = "x86_64"
 lto = "none"
 local = true
-stamp = false
+stamp = true
 notrim = true
-kasan = ""
+kasan = "generic"
 kcsan = false
 debug = false
 defconfig_fragments = []
@@ -223,6 +223,41 @@ func TestAndroidBuildDryRun(t *testing.T) {
 	require.Contains(t, got, "--jobs=12 --make_jobs=12")
 	require.Contains(t, got, "//common-modules/virtual-device:server_x86_64_dist")
 	require.Contains(t, got, "--destdir="+filepath.Join(androidRoot, "out", "server_x86_64", "dist"))
+
+	// Default build inherits stamp = true and kasan = "generic";
+	// -no-stamp and -kasan none disable them cleanly.
+	out.Reset()
+	err = cli.Execute(context.Background(), []string{
+		"-workspace", ws, "-dry-run",
+		"android", "build",
+	}, &out, &errOut)
+	require.NoError(t, err)
+	require.Contains(t, out.String(), "--config=stamp")
+	require.Contains(t, out.String(), "--kasan_generic")
+
+	out.Reset()
+	err = cli.Execute(context.Background(), []string{
+		"-workspace", ws, "-dry-run",
+		"android", "build", "-no-stamp", "-kasan", "none",
+	}, &out, &errOut)
+	require.NoError(t, err)
+	require.NotContains(t, out.String(), "--config=stamp")
+	require.NotContains(t, out.String(), "--kasan_generic")
+
+	// Live build archives unstripped bazel-bin .ko modules into <dist>/modules/
+	// and cleans stale .ko entries from prior builds.
+	staleModDir := filepath.Join(androidRoot, "out", "server_x86_64", "dist", "modules")
+	require.NoError(t, os.MkdirAll(staleModDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(staleModDir, "stale.ko"), []byte("old"), 0o644))
+	out.Reset()
+	err = cli.Execute(context.Background(), []string{
+		"-workspace", ws,
+		"android", "build", "-no-decompress-dwarf",
+	}, &out, &errOut)
+	require.NoError(t, err)
+	require.FileExists(t, filepath.Join(staleModDir, "incrementalfs.ko"))
+	require.NoFileExists(t, filepath.Join(staleModDir, "stale.ko"))
+	require.Contains(t, out.String(), "[build] modules:")
 }
 
 func TestAndroidQEMUDryRunVirtioUSBAndCuttlefish(t *testing.T) {
@@ -299,6 +334,19 @@ func TestAndroidExecDryRunSSHModulesAndADB(t *testing.T) {
 	require.Contains(t, got, "gcc repro.c -O2 -pthread -static -o repro.out")
 	require.NotContains(t, got, "ssh upload ")
 
+	// Archived <dist>/modules/incrementalfs.ko takes precedence over shared bazel-bin.
+	distMod := filepath.Join(androidRoot, "out", "server_x86_64", "dist", "modules", "incrementalfs.ko")
+	require.NoError(t, os.MkdirAll(filepath.Dir(distMod), 0o755))
+	require.NoError(t, os.WriteFile(distMod, []byte("dist-ko"), 0o644))
+	out.Reset()
+	err = cli.Execute(context.Background(), []string{
+		"-workspace", ws, "-dry-run",
+		"android", "exec", "-module", "incrementalfs.ko", reproC,
+	}, &out, &errOut)
+	require.NoError(t, err)
+	require.Contains(t, out.String(), filepath.Join("out", "server_x86_64", "dist", "modules", "incrementalfs.ko"))
+	require.NotContains(t, out.String(), "bazel-bin")
+
 	// SSH syz execution (upstream syzkaller resolves targetOS=linux).
 	reproSyz := filepath.Join(ws, ".workdir", "repro", "repro.syz")
 	require.NoError(t, os.WriteFile(reproSyz, []byte("# {\"procs\":4,\"sandbox\":\"android\"}\ngetpid()\n"), 0o644))
@@ -369,6 +417,33 @@ func TestNormalizeKleafPathsAndSymbolizeDryRun(t *testing.T) {
 	}, &out, &errOut)
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "decode_stacktrace.sh")
+
+	// Live symbolize stages vmlinux.uncompressed and bazel-bin .ko modules
+	// into the temporary -kernel_obj directory and sets SYZ_DISABLE_SANDBOXING=yes under uid 0.
+	require.NoError(t, os.WriteFile(filepath.Join(androidRoot, "out", "server_x86_64", "dist", "vmlinux.uncompressed"), []byte{0x7f, 'E', 'L', 'F', 0x02}, 0o644))
+	fakeSym := filepath.Join(syzDir, "bin", "syz-symbolize")
+	require.NoError(t, os.WriteFile(fakeSym, []byte(`#!/bin/sh
+obj=""
+for a in "$@"; do
+  case "$a" in
+    -kernel_obj=*) obj="${a#-kernel_obj=}" ;;
+  esac
+done
+printf "ENV=%s\n" "${SYZ_DISABLE_SANDBOXING:-}"
+ls "$obj" | sort
+`), 0o755))
+	out.Reset()
+	err = cli.Execute(context.Background(), []string{
+		"-workspace", ws,
+		"android", "symbolize", "-log", logPath, "-output", "-",
+	}, &out, &errOut)
+	require.NoError(t, err)
+	liveOut := out.String()
+	require.Contains(t, liveOut, "vmlinux\n")
+	require.Contains(t, liveOut, "incrementalfs.ko\n")
+	if os.Geteuid() == 0 {
+		require.Contains(t, liveOut, "ENV=yes\n")
+	}
 }
 
 func TestProg2CExtractCreateImageAndCrush(t *testing.T) {
